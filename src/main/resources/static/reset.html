@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reset Password • Axon</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .auth-card{ max-width:480px; margin:48px auto; padding:24px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; }
+    .row{ display:flex; gap:16px; margin:8px 0; }
+    .row label{ flex:1; display:flex; flex-direction:column; gap:6px; }
+    .actions{ display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:12px; }
+    .toast-container{ position:fixed; right:12px; bottom:12px; z-index:1000; }
+    .toast{ background:#334155; color:#fff; padding:8px 12px; border-radius:8px; margin-top:8px; font-size:14px; }
+    .toast--info{ background:#4f46e5; }
+    .toast--warn{ background:#c2410c; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="auth-card">
+      <h1>Reset your password</h1>
+      <p class="hint">Paste your reset token and choose a new password.</p>
+        <details style="margin: 1rem 0;">
+          <summary>Don’t have a token? Request one (dev)</summary>
+          <form id="requestForm" class="row" style="margin-top: 0.5rem;">
+            <label for="email">Email
+              <input id="email" name="email" type="email" placeholder="you@example.com" required />
+            </label>
+            <div class="actions">
+              <button type="submit">Request Reset Token</button>
+            </div>
+          </form>
+          <p id="requestStatus" class="muted"></p>
+        </details>
+      <form id="resetForm">
+        <div class="row">
+          <label>Reset token
+            <input type="text" id="token" required />
+          </label>
+        </div>
+        <div class="row">
+          <label>New password
+            <input type="password" id="newPassword" required />
+          </label>
+        </div>
+        <div class="row">
+          <label>Confirm password
+            <input type="password" id="confirm" required />
+          </label>
+        </div>
+        <div class="actions">
+          <button type="submit">Reset</button>
+        </div>
+      </form>
+    </div>
+  </main>
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <script>
+      // Prefill token from query string if present
+      (function() {
+        const params = new URLSearchParams(window.location.search);
+        const t = params.get('token');
+        if (t) {
+          document.getElementById('token').value = t;
+        }
+      })();
+
+    const form = document.getElementById('resetForm');
+    const toastContainer = document.getElementById('toastContainer');
+    function toast(msg, type='info'){
+      const div = document.createElement('div');
+      let cls = 'toast';
+      if (type === 'warn') cls += ' toast--warn';
+      else if (type === 'info') cls += ' toast--info';
+      div.className = cls;
+      div.textContent = msg;
+      toastContainer.appendChild(div);
+      setTimeout(()=> div.remove(), 3500);
+    }
+    form.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const token = document.getElementById('token').value.trim();
+      const pwd = document.getElementById('newPassword').value;
+      const confirm = document.getElementById('confirm').value;
+      if (pwd.length < 8){ toast('Password too short', 'warn'); return; }
+      if (pwd !== confirm){ toast('Passwords do not match', 'warn'); return; }
+      try {
+        const r = await fetch('/auth/reset/confirm', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token, newPassword: pwd })});
+        if (!r.ok){ toast('Reset failed', 'warn'); return; }
+        toast('Password reset');
+        setTimeout(()=> window.location.replace('/login.html'), 600);
+      } catch(err){ console.error(err); toast('Network error', 'warn'); }
+    });
+
+      // Dev-only convenience: request a reset token
+      const requestForm = document.getElementById('requestForm');
+      if (requestForm) {
+        requestForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = document.getElementById('email').value.trim();
+          if (!email) return;
+          try {
+            const res = await fetch('/auth/reset/request', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email })
+            });
+            const el = document.getElementById('requestStatus');
+            if (res.ok) {
+              const data = await res.json();
+              el.textContent = `Token issued. Copy it into the field above. Token: ${data.token || '(not returned in this environment)'}`;
+            } else {
+              el.textContent = 'Unable to request reset. Please try again later.';
+            }
+    } catch {
+            document.getElementById('requestStatus').textContent = 'Network error.';
+          }
+        });
+      }
+  </script>
+</body>
+</html>

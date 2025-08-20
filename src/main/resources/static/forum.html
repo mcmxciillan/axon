@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
+      <h1>Peer Support Forum</h1>
+      <button class="btn" id="logoutBtn" style="background:#475569;">Logout</button>
+    </div>
+  <style>
+    body { background:#f8fafc; color:#1e293b; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; }
+    .container { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1rem; margin-bottom: 1rem; }
+    .btn { background:#4f46e5; color:white; border:none; padding:0.5rem 0.75rem; border-radius:0.375rem; cursor:pointer; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    input, textarea { width:100%; border:1px solid #e2e8f0; border-radius:0.375rem; padding:0.5rem; }
+    .muted { color:#64748b; font-size:.875rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Peer Support Forum</h1>
+
+    <div class="card">
+      <h2>Create Thread</h2>
+      <div>
+  <label for="title">Title</label>
+  <input id="title" placeholder="What would you like to discuss?" />
+      </div>
+      <div>
+  <label for="content">Content</label>
+  <textarea id="content" rows="4" placeholder="Share your question or experience (no PII)"></textarea>
+      </div>
+      <div>
+        <label><input type="checkbox" id="anon" checked /> Post anonymously</label>
+      </div>
+      <button class="btn" id="createBtn">Create</button>
+      <p class="muted">Anonymous posts are reviewed before appearing publicly. PII (emails, phone, URLs, names) is stripped server-side.</p>
+      <p id="createMsg"></p>
+    </div>
+
+    <div class="card">
+      <h2>Threads</h2>
+      <div style="display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem;">
+        <label for="pageSize" class="muted">Per page</label>
+        <select id="pageSize">
+          <option value="5">5</option>
+          <option value="10" selected>10</option>
+          <option value="20">20</option>
+        </select>
+        <span class="muted" id="status"></span>
+      </div>
+      <div id="threads"></div>
+      <div style="display:flex; align-items:center; gap:.5rem; margin-top:.5rem; flex-wrap:wrap;">
+        <button class="btn" id="prev">Prev</button>
+        <span class="muted" id="pager"></span>
+        <button class="btn" id="next">Next</button>
+        <label for="jumpPage" class="muted" style="margin-left:.5rem;">Jump to</label>
+        <input id="jumpPage" type="number" min="1" value="1" style="width:5rem;" />
+        <button class="btn" id="jumpBtn">Go</button>
+      </div>
+    </div>
+  </div>
+  <script src="/js/auth.js"></script>
+  <script>
+    let pageNum=0, size=10, totalPages=1;
+    async function fetchJson(url){
+      const r = await fetch(url);
+      if(!r.ok) throw new Error('Request failed: '+r.status);
+      return r.json();
+    }
+    async function loadThreads(){
+      const status = document.getElementById('status');
+      status.textContent = 'Loading…';
+      try {
+        const page = await fetchJson(`/forum/threads?page=${pageNum}&size=${size}`);
+      const list = document.getElementById('threads');
+      list.innerHTML='';
+      const items = page.content || [];
+      if(items.length===0){ list.innerHTML = '<p class="muted">No threads yet. Create the first!</p>'; return; }
+      items.forEach(t => {
+        const div = document.createElement('div');
+        div.className='card';
+        const link = `/forum-thread.html?id=${encodeURIComponent(t.id)}`;
+        const by = t.anonymous ? 'Anonymous' : (t.authorDisplayName || '');
+        div.innerHTML = `<h3><a href="${link}">${escapeHtml(t.title)}</a></h3><p>${escapeHtml(t.content)}</p><p class="muted">${new Date(t.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
+        list.appendChild(div);
+      });
+      totalPages = page.totalPages || 1;
+        document.getElementById('pager').textContent = `Page ${pageNum+1} of ${totalPages}`;
+        status.textContent = '';
+  } catch (e) {
+        try { console.error('Failed to load threads', e); } catch {}
+        document.getElementById('status').textContent = 'Error loading threads';
+      }
+    }
+    function escapeHtml(s){ return s?.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) || ''; }
+    function initPaging(){
+      document.getElementById('prev').onclick = ()=>{ if(pageNum>0){ pageNum--; window.axon?.set?.('forum_page_num', String(pageNum)); loadThreads(); } };
+      document.getElementById('next').onclick = ()=>{ if(pageNum+1<totalPages){ pageNum++; window.axon?.set?.('forum_page_num', String(pageNum)); loadThreads(); } };
+      const sel = document.getElementById('pageSize');
+      sel.addEventListener('change', ()=>{
+        size = parseInt(sel.value, 10) || 10;
+        pageNum = 0;
+        window.axon?.set?.('forum_page_size', String(size));
+        loadThreads();
+      });
+      document.getElementById('jumpBtn').onclick = ()=>{
+        const v = parseInt(document.getElementById('jumpPage').value, 10);
+        if(Number.isFinite(v) && v>=1){
+          const target = Math.min(v-1, Math.max(totalPages-1, 0));
+          pageNum = target;
+          window.axon?.set?.('forum_page_num', String(pageNum));
+          loadThreads();
+        }
+      };
+    }
+    async function createThread(){
+      const title = document.getElementById('title').value;
+      const content = document.getElementById('content').value;
+      const anonymous = document.getElementById('anon').checked;
+      const msg = document.getElementById('createMsg');
+      msg.textContent='';
+      const r = await fetch('/forum/threads', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, content, anonymous}) });
+      if(r.status===201){ msg.textContent = 'Submitted for moderation. It will appear after approval.'; document.getElementById('title').value=''; document.getElementById('content').value=''; }
+      else if(r.status===401){ msg.textContent = 'Please sign in to post.'; }
+      else if(r.status===403){ msg.textContent = 'You are not allowed to perform this action.'; }
+      else { msg.textContent = 'Error submitting. Try again.'; }
+    }
+    document.getElementById('createBtn').addEventListener('click', createThread);
+    // Initialize auth/session, wire logout, and remember inputs
+    (async ()=>{
+      await (window.axon?.init?.() || Promise.resolve({authenticated:false}));
+      try { document.getElementById('logoutBtn').onclick = ()=> window.axon?.logout?.(); } catch {}
+      try { window.axon?.remember?.(document.getElementById('title'), 'forum_new_title'); } catch {}
+      try { window.axon?.remember?.(document.getElementById('content'), 'forum_new_content'); } catch {}
+      try { document.getElementById('anon').addEventListener('change', ()=> window.axon?.set?.('forum_new_anon', document.getElementById('anon').checked ? '1':'0')); const sv = window.axon?.get?.('forum_new_anon'); if (sv!=null) document.getElementById('anon').checked = sv==='1'; } catch {}
+      // Restore paging size and page number from role-aware storage
+      try {
+        const savedSize = window.axon?.get?.('forum_page_size');
+        if(savedSize){ size = parseInt(savedSize, 10) || size; }
+        const sel = document.getElementById('pageSize');
+        if(sel) sel.value = String(size);
+        const savedPage = window.axon?.get?.('forum_page_num');
+        if(savedPage){ pageNum = Math.max(parseInt(savedPage,10)||0, 0); }
+        const jp = document.getElementById('jumpPage');
+        if(jp) jp.value = String(Math.max(pageNum+1, 1));
+      } catch {}
+    })();
+    initPaging();
+    loadThreads();
+  </script>
+</body>
+</html>

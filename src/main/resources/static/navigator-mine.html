@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Navigator Submissions</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body { background:#f8fafc; color:#1e293b; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; }
+    .container { max-width: 72rem; margin: 0 auto; padding: 1rem 1.5rem; }
+    h1 { font-size: 1.5rem; font-weight: 600; margin: 1rem 0; }
+    .card { background:white; border:1px solid #e2e8f0; border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; }
+    .row { display:grid; grid-template-columns: 1fr 1fr 1fr; gap: .5rem 1rem; }
+    .controls { display:flex; gap:.5rem; align-items: end; }
+    label { font-size:.9rem; color:#475569; }
+    input, select { border:1px solid #cbd5e1; border-radius:.5rem; padding:.5rem .75rem; }
+    button { background:#4f46e5; color:white; border:none; padding:.5rem .75rem; border-radius:.5rem; cursor:pointer; }
+    .badge { display:inline-block; padding:.15rem .5rem; border-radius:.5rem; font-size:.75rem; }
+    .status-PENDING { background:#fff7ed; color:#9a3412; border:1px solid #fed7aa; }
+    .status-APPROVED { background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; }
+    .status-REJECTED { background:#fef2f2; color:#991b1b; border:1px solid #fecaca; }
+    .muted { color:#64748b; font-size:.85rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>My Navigator Submissions</h1>
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="state">State</label>
+          <input id="state" placeholder="e.g., NC" maxlength="2" />
+        </div>
+        <div class="controls">
+          <button id="refresh">Refresh</button>
+        </div>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin:.25rem 0 .5rem 0;" class="muted">
+      <div id="count"></div>
+      <div>
+        <label for="pageSize">Rows per page</label>
+        <select id="pageSize" style="margin-left:.25rem;">
+          <option>10</option>
+          <option selected>25</option>
+          <option>50</option>
+          <option>100</option>
+        </select>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div id="pager" style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; margin-top:.5rem;">
+      <button id="prevBtn" class="primary" style="background:#475569;">Prev</button>
+      <div class="muted"><span id="pageInfo"></span></div>
+      <button id="nextBtn" class="primary">Next</button>
+    </div>
+  </div>
+  <script src="/js/auth.js"></script>
+  <script>
+    const countEl = document.getElementById('count');
+    const pageSizeEl = document.getElementById('pageSize');
+    const pageInfo = document.getElementById('pageInfo');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    let currentPage = 1; // UI 1-based
+    let totalPages = 1;
+    let totalElements = 0;
+
+    async function fetchMine(page){
+      const container = document.getElementById('list');
+      const status = document.getElementById('count');
+      status.textContent = 'Loading…';
+      prevBtn.disabled = nextBtn.disabled = true;
+      const uiPage = Math.max(1, page||1);
+      const size = Number(pageSizeEl.value || 25);
+      const state = document.getElementById('state').value.trim();
+      const qs = new URLSearchParams();
+      if (state) qs.set('state', state);
+      qs.set('page', String(uiPage-1));
+      qs.set('size', String(size));
+      let res, pageObj;
+      try {
+        res = await fetch(`/navigator/mine/page?` + qs.toString(), { headers: { 'Accept': 'application/json' } });
+        if (res.status === 401) {
+          container.innerHTML = '<div class="card">Please log in to view your submissions.</div>';
+          countEl.textContent = '';
+          pageInfo.textContent = '';
+          prevBtn.disabled = nextBtn.disabled = true;
+          return;
+        }
+        if (!res.ok) throw new Error('Request failed: ' + res.status);
+        pageObj = await res.json();
+      } catch (e) {
+        try { console.error('Navigator mine load failed', e); } catch {}
+        container.innerHTML = '<div class="card">Error loading submissions. Please try again.</div>';
+        countEl.textContent = '';
+        pageInfo.textContent = '';
+        return;
+      }
+      const content = Array.isArray(pageObj.content) ? pageObj.content : [];
+      totalPages = Number(pageObj.totalPages || 1);
+      totalElements = Number(pageObj.totalElements || content.length || 0);
+      currentPage = Math.min(Math.max(1, uiPage), Math.max(1,totalPages));
+      if (content.length === 0) {
+        container.innerHTML = '<div class="card muted">No submissions yet.</div>';
+      } else {
+        container.innerHTML = content.map(it => itemCard(it)).join('');
+      }
+      countEl.textContent = `${totalElements} result${totalElements===1?'':'s'}`;
+      pageInfo.textContent = `Page ${currentPage} of ${Math.max(1,totalPages)}`;
+      prevBtn.disabled = currentPage<=1;
+      nextBtn.disabled = currentPage>=Math.max(1,totalPages);
+    }
+
+    function itemCard(it) {
+      const when = it.createdAt ? new Date(it.createdAt).toLocaleString() : '';
+      return `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:600;">${escapeHtml(it.insurer || '')} ${it.plan?('— ' + escapeHtml(it.plan)):''}</div>
+              <div class="muted">${escapeHtml(it.state || '')} · ${escapeHtml(it.phone || '')} ${it.url?('· <a href="'+encodeURI(it.url)+'" target="_blank" rel="noopener noreferrer">link</a>'):''}</div>
+              ${it.notes?('<div style="margin-top:.25rem;">'+escapeHtml(it.notes)+'</div>'):''}
+            </div>
+            <span class="badge status-${it.status}">${it.status}</span>
+          </div>
+          <div class="muted" style="margin-top:.25rem;">Submitted ${when}</div>
+        </div>
+      `;
+    }
+
+    function escapeHtml(s){
+      return String(s).replace(/[&<>"]+/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+    }
+
+  // Persist page size via auth-aware storage
+  (async ()=>{
+    try {
+      await (window.axon?.init?.() || Promise.resolve());
+      const saved = window.axon?.get?.('navigator_mine_page_size');
+      if (saved) pageSizeEl.value = saved;
+      pageSizeEl.addEventListener('change', ()=> { window.axon?.set?.('navigator_mine_page_size', pageSizeEl.value); fetchMine(1); });
+    } catch { pageSizeEl.addEventListener('change', ()=> fetchMine(1)); }
+  })();
+  document.getElementById('refresh').addEventListener('click', ()=> fetchMine(1));
+  prevBtn.addEventListener('click', ()=> fetchMine(currentPage-1));
+  nextBtn.addEventListener('click', ()=> fetchMine(currentPage+1));
+    fetchMine(1);
+  </script>
+</body>
+</html>

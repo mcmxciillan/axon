@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create Account</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Create your account</h1>
+    <nav class="auth-nav">
+      <a href="/">Home</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card" style="max-width:520px;margin:1rem auto;">
+      <form id="regForm">
+        <div class="row">
+          <label>First Name
+            <input type="text" id="firstName" placeholder="First name" required />
+          </label>
+          <label>Last Name
+            <input type="text" id="lastName" placeholder="Last name" required />
+          </label>
+        </div>
+        <div class="row">
+          <label>Email
+            <input type="email" id="email" placeholder="you@example.com" required />
+          </label>
+        </div>
+        <div class="row">
+          <label>Password
+            <input type="password" id="password" placeholder="••••••••" required />
+          </label>
+          <label>Confirm Password
+            <input type="password" id="confirmPassword" placeholder="••••••••" required />
+          </label>
+        </div>
+        <div class="row actions">
+          <button type="submit">Create Account</button>
+        </div>
+  <small class="hint" id="policyHint">Accounts start with role USER. Clinician features require additional verification. Password must be at least 8 characters.</small>
+      </form>
+      <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+    </section>
+  </main>
+
+  <script>
+    (function(){
+      const form = document.getElementById('regForm');
+      const toastContainer = document.getElementById('toastContainer');
+      function toast(msg, type='info'){
+        const div = document.createElement('div');
+        let cls = 'toast';
+        if (type==='warn') cls += ' toast--warn';
+        else if (type==='error') cls += ' toast--error';
+        else cls += ' toast--info';
+        div.className = cls;
+        div.textContent = msg;
+        toastContainer.appendChild(div);
+        setTimeout(() => div.remove(), 3500);
+      }
+      const policy = {
+        min: 8,
+        regex: '' // optional; when set on server, this hint can be updated to match
+      };
+      function meetsPolicy(p){
+        if (!p || p.length < policy.min) return false;
+        if (policy.regex && !(new RegExp(policy.regex)).test(p)) return false;
+        return true;
+      }
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const firstName = document.getElementById('firstName').value.trim();
+        const lastName = document.getElementById('lastName').value.trim();
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const confirmPassword = document.getElementById('confirmPassword').value;
+  if (!firstName || !lastName || !email || !password || !confirmPassword){ toast('Fill in all fields', 'warn'); return; }
+  if (password !== confirmPassword){ toast('Passwords do not match', 'warn'); return; }
+  if (!meetsPolicy(password)){ toast(`Password must be at least ${policy.min} chars` + (policy.regex? ' and meet complexity':''), 'warn'); return; }
+        const name = `${firstName} ${lastName}`.trim();
+        try {
+          const r = await fetch('/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ firstName, lastName, name, email, password }) });
+          if (r.status === 201){
+            toast('Account created. You can now login. Remember to verify your account if prompted.', 'info');
+            setTimeout(()=> location.href='/', 1400);
+          }
+          else if (r.status === 409){ toast('Email already in use', 'warn'); }
+          else { const t = await r.text(); toast(`Failed: ${t || r.status}`, 'error'); }
+        } catch(err){ console.error(err); toast('Network error', 'error'); }
+      });
+    })();
+  </script>
+</body>
+</html>

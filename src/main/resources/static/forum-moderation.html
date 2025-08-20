@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forum Moderation Queue</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    body { background:#f8fafc; color:#1e293b; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; }
+    .container { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 1rem; margin-bottom: 1rem; }
+    .btn { background:#4f46e5; color:white; border:none; padding:0.5rem 0.75rem; border-radius:0.375rem; cursor:pointer; }
+    .btn.danger { background:#ef4444; }
+    .muted { color:#64748b; font-size:.875rem; }
+    .row { display:flex; gap:1rem; }
+    .col { flex:1; }
+    .toolbar { display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; flex-wrap:wrap; }
+  </style>
+  <script>
+    let pageSize = 10;
+    let tPage = 0, tTotalPages = 1;
+    let pPage = 0, pTotalPages = 1;
+
+    async function fetchJson(url, opts){
+      const r = await fetch(url, opts);
+      if(r.status===204) { return null; }
+      if(!r.ok) throw new Error('Request failed: '+r.status);
+      return r.json();
+    }
+    function escapeHtml(s){ return s?.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) || ''; }
+
+  async function loadThreads(){
+      const status = document.getElementById('tStatus');
+      const tDiv = document.getElementById('threads');
+      status.textContent = 'Loading…'; tDiv.innerHTML = '';
+      try {
+        const authorRaw = (document.getElementById('authorFilter').value||'').trim();
+        const dir = document.getElementById('sortDir').value === 'desc' ? 'desc' : 'asc';
+        const params = new URLSearchParams({ page: String(tPage), size: String(pageSize), sort: `createdAt,${dir}` });
+        if(authorRaw.length>0){ params.set('author', authorRaw); }
+        const page = await fetchJson(`/forum/moderation/threads?${params.toString()}`);
+        (page?.content||[]).forEach(t => {
+          const d = document.createElement('div'); d.className='card';
+          const by = t.anonymous ? 'Anonymous' : (t.authorDisplayName || '');
+          d.innerHTML = `<h3>${escapeHtml(t.title)}</h3><p class="muted">${new Date(t.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
+          const approve = document.createElement('button'); approve.className='btn'; approve.textContent='Approve';
+          const reject = document.createElement('button'); reject.className='btn danger'; reject.textContent='Reject';
+          approve.onclick = async ()=>{ await fetch(`/forum/threads/${encodeURIComponent(t.id)}/approve`, {method:'POST'}); loadThreads(); };
+          reject.onclick = async ()=>{ await fetch(`/forum/threads/${encodeURIComponent(t.id)}/reject`, {method:'POST'}); loadThreads(); };
+          d.appendChild(approve); d.appendChild(reject);
+          tDiv.appendChild(d);
+        });
+  tTotalPages = page?.totalPages || 1;
+        document.getElementById('tPager').textContent = `Page ${tPage+1} of ${tTotalPages}`;
+  updateNavButtons();
+        status.textContent = '';
+      } catch (e) {
+        try { console.error('Failed to load moderation threads', e); } catch {}
+        status.textContent = 'Error or not authorized.';
+      }
+    }
+
+  async function loadPosts(){
+      const status = document.getElementById('pStatus');
+      const pDiv = document.getElementById('posts');
+      status.textContent = 'Loading…'; pDiv.innerHTML = '';
+      try {
+        const authorRaw = (document.getElementById('authorFilter').value||'').trim();
+        const dir = document.getElementById('sortDir').value === 'desc' ? 'desc' : 'asc';
+        const params = new URLSearchParams({ page: String(pPage), size: String(pageSize), sort: `createdAt,${dir}` });
+        if(authorRaw.length>0){ params.set('author', authorRaw); }
+        const page = await fetchJson(`/forum/moderation/posts?${params.toString()}`);
+        (page?.content||[]).forEach(p => {
+          const d = document.createElement('div'); d.className='card';
+          const by = p.anonymous ? 'Anonymous' : (p.authorDisplayName || '');
+          d.innerHTML = `<p>${escapeHtml(p.content)}</p><p class="muted">${new Date(p.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
+          const approve = document.createElement('button'); approve.className='btn'; approve.textContent='Approve';
+          const reject = document.createElement('button'); reject.className='btn danger'; reject.textContent='Reject';
+          approve.onclick = async ()=>{ await fetch(`/forum/posts/${encodeURIComponent(p.id)}/approve`, {method:'POST'}); loadPosts(); };
+          reject.onclick = async ()=>{ await fetch(`/forum/posts/${encodeURIComponent(p.id)}/reject`, {method:'POST'}); loadPosts(); };
+          d.appendChild(approve); d.appendChild(reject);
+          pDiv.appendChild(d);
+        });
+  pTotalPages = page?.totalPages || 1;
+        document.getElementById('pPager').textContent = `Page ${pPage+1} of ${pTotalPages}`;
+  updateNavButtons();
+        status.textContent = '';
+      } catch (e) {
+        try { console.error('Failed to load moderation posts', e); } catch {}
+        status.textContent = 'Error or not authorized.';
+      }
+    }
+
+    function updateNavButtons(){
+      const tPrevBtn = document.getElementById('tPrev');
+      const tNextBtn = document.getElementById('tNext');
+      const pPrevBtn = document.getElementById('pPrev');
+      const pNextBtn = document.getElementById('pNext');
+      if(tPrevBtn) tPrevBtn.disabled = tPage<=0;
+      if(tNextBtn) tNextBtn.disabled = (tPage+1)>=Math.max(tTotalPages,1);
+      if(pPrevBtn) pPrevBtn.disabled = pPage<=0;
+      if(pNextBtn) pNextBtn.disabled = (pPage+1)>=Math.max(pTotalPages,1);
+    }
+
+    function initUi(){
+      // Paging controls
+  document.getElementById('tPrev').onclick = ()=>{ if(tPage>0){ tPage--; window.axon?.set?.('forum_mod_t_page', String(tPage)); loadThreads(); } };
+  document.getElementById('tNext').onclick = ()=>{ if(tPage+1<tTotalPages){ tPage++; window.axon?.set?.('forum_mod_t_page', String(tPage)); loadThreads(); } };
+  document.getElementById('pPrev').onclick = ()=>{ if(pPage>0){ pPage--; window.axon?.set?.('forum_mod_p_page', String(pPage)); loadPosts(); } };
+  document.getElementById('pNext').onclick = ()=>{ if(pPage+1<pTotalPages){ pPage++; window.axon?.set?.('forum_mod_p_page', String(pPage)); loadPosts(); } };
+
+      const sizeSel = document.getElementById('pageSize');
+      sizeSel.addEventListener('change', ()=>{
+        pageSize = parseInt(sizeSel.value, 10) || 10;
+        tPage = 0; pPage = 0;
+        window.axon?.set?.('forum_mod_page_size', String(pageSize));
+        loadThreads(); loadPosts();
+      });
+
+      const authorEl = document.getElementById('authorFilter');
+      const sortEl = document.getElementById('sortDir');
+      const applyBtn = document.getElementById('applyFilters');
+      const apply = ()=>{
+        // Persist filters and reset pages
+        try { window.axon?.set?.('forum_mod_author', authorEl.value||''); } catch {}
+        try { window.axon?.set?.('forum_mod_sort', sortEl.value==='desc'?'desc':'asc'); } catch {}
+        tPage = 0; pPage = 0;
+        window.axon?.set?.('forum_mod_t_page', String(tPage));
+        window.axon?.set?.('forum_mod_p_page', String(pPage));
+        // Reflect jump inputs
+        const tj = document.getElementById('tJump'); if(tj) tj.value = '1';
+        const pj = document.getElementById('pJump'); if(pj) pj.value = '1';
+        loadThreads(); loadPosts();
+      };
+      if(applyBtn) applyBtn.onclick = apply;
+      if(authorEl) authorEl.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); apply(); } });
+      if(sortEl) sortEl.addEventListener('change', apply);
+
+      document.getElementById('tGo').onclick = ()=>{
+        const v = parseInt(document.getElementById('tJump').value, 10);
+        if(Number.isFinite(v) && v>=1){
+          tPage = Math.min(v-1, Math.max(tTotalPages-1, 0));
+          window.axon?.set?.('forum_mod_t_page', String(tPage));
+          loadThreads();
+        }
+      };
+      document.getElementById('pGo').onclick = ()=>{
+        const v = parseInt(document.getElementById('pJump').value, 10);
+        if(Number.isFinite(v) && v>=1){
+          pPage = Math.min(v-1, Math.max(pTotalPages-1, 0));
+          window.axon?.set?.('forum_mod_p_page', String(pPage));
+          loadPosts();
+        }
+      };
+      updateNavButtons();
+    }
+
+    function restoreState(){
+      try { const saved = window.axon?.get?.('forum_mod_page_size'); if(saved){ pageSize = parseInt(saved,10)||pageSize; } } catch {}
+      const sizeSel = document.getElementById('pageSize'); if(sizeSel) sizeSel.value = String(pageSize);
+      try {
+        const tp = window.axon?.get?.('forum_mod_t_page');
+        const pp = window.axon?.get?.('forum_mod_p_page');
+        if(tp) tPage = Math.max(parseInt(tp,10)||0,0);
+        if(pp) pPage = Math.max(parseInt(pp,10)||0,0);
+        const tj = document.getElementById('tJump'); if(tj) tj.value = String(Math.max(tPage+1,1));
+        const pj = document.getElementById('pJump'); if(pj) pj.value = String(Math.max(pPage+1,1));
+        const savedAuthor = window.axon?.get?.('forum_mod_author');
+        if(savedAuthor!=null){ const el = document.getElementById('authorFilter'); if(el) el.value = String(savedAuthor); }
+        const savedSort = window.axon?.get?.('forum_mod_sort');
+        if(savedSort==='desc' || savedSort==='asc'){ const el = document.getElementById('sortDir'); if(el) el.value = savedSort; }
+      } catch {}
+    }
+
+    async function boot(){
+      try { await (window.axon?.init?.() || Promise.resolve({authenticated:false})); } catch {}
+      try { document.getElementById('logoutBtn').onclick = ()=> window.axon?.logout?.(); } catch {}
+      restoreState();
+      initUi();
+      await Promise.all([loadThreads(), loadPosts()]);
+    }
+
+    document.addEventListener('DOMContentLoaded', boot);
+  </script>
+</head>
+<body>
+  <div class="container">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
+      <h1>Moderation Queue</h1>
+      <button class="btn" id="logoutBtn" style="background:#475569;">Logout</button>
+    </div>
+    <p class="muted">Requires clinician or moderator role. Shows PENDING threads and replies.</p>
+    <div class="toolbar">
+      <label for="pageSize" class="muted">Per page</label>
+      <select id="pageSize">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="20">20</option>
+      </select>
+      <label for="authorFilter" class="muted">Author</label>
+      <input id="authorFilter" placeholder="username or email" style="max-width:16rem;" />
+      <label for="sortDir" class="muted">Sort</label>
+      <select id="sortDir">
+        <option value="asc">Oldest first</option>
+        <option value="desc">Newest first</option>
+      </select>
+      <button class="btn" id="applyFilters">Apply</button>
+    </div>
+    <div class="row">
+      <div class="col">
+        <h2>Threads</h2>
+        <div class="muted" id="tStatus"></div>
+        <div id="threads"></div>
+        <div style="display:flex; align-items:center; gap:.5rem; margin-top:.5rem; flex-wrap:wrap;">
+          <button class="btn" id="tPrev">Prev</button>
+          <span class="muted" id="tPager"></span>
+          <button class="btn" id="tNext">Next</button>
+          <label for="tJump" class="muted">Jump to</label>
+          <input id="tJump" type="number" min="1" value="1" style="width:5rem;" />
+          <button class="btn" id="tGo">Go</button>
+        </div>
+      </div>
+      <div class="col">
+        <h2>Posts</h2>
+        <div class="muted" id="pStatus"></div>
+        <div id="posts"></div>
+        <div style="display:flex; align-items:center; gap:.5rem; margin-top:.5rem; flex-wrap:wrap;">
+          <button class="btn" id="pPrev">Prev</button>
+          <span class="muted" id="pPager"></span>
+          <button class="btn" id="pNext">Next</button>
+          <label for="pJump" class="muted">Jump to</label>
+          <input id="pJump" type="number" min="1" value="1" style="width:5rem;" />
+          <button class="btn" id="pGo">Go</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/auth.js"></script>
+</body>
+</html>

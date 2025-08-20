@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Find a Mental Health Clinician</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Find a Mental Health Clinician</h1>
+    <nav class="auth-nav">
+      <span id="authStatus" class="badge hidden"></span>
+  <a id="registerLink" href="/register.html">Register</a>
+    <a id="loginLink" href="/login.html">Login</a>
+  <a id="logoutLink" class="hidden" href="/logout">Logout</a>
+  <a id="accountLink" class="hidden" href="/account.html">Account</a>
+  <a id="casesLink" class="hidden" href="#cases">Cases</a>
+  <a id="myProfileLink" class="hidden" href="#myProfile">My Profile</a>
+  <a id="orgsLink" class="hidden" href="#orgs">Organizations</a>
+  <a id="navPublic" href="/navigator.html">Navigator</a>
+  <a id="navMine" class="hidden" href="/navigator-mine.html">My submissions</a>
+  <a id="navModeration" class="hidden" href="/navigator-moderation.html">Moderation</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="search">
+      <form id="searchForm">
+        <div class="row">
+          <label>NPI
+            <input type="text" name="npi" placeholder="1497311658" />
+          </label>
+          <label>First Name
+            <input type="text" name="firstName" placeholder="Kaitlin" />
+          </label>
+          <label>Last Name
+            <input type="text" name="lastName" placeholder="Therien" />
+          </label>
+        </div>
+        <div class="row">
+          <label>Zipcode
+            <input type="text" name="zipcode" placeholder="27526" maxlength="10" />
+          </label>
+          <label>City
+            <input type="text" name="city" placeholder="Fuquay Varina" />
+          </label>
+          <label>State
+            <input type="text" name="state" placeholder="NC" maxlength="2" />
+          </label>
+        </div>
+        <div class="row">
+          <label>Specialty (taxonomy codes, comma-separated)
+            <input type="text" name="taxonomy" placeholder="e.g., 103TC0700X, 101YM0800X" />
+          </label>
+        </div>
+        <div class="row actions">
+          <div class="inline-controls">
+            <label>Page Size
+              <select id="pageSize">
+                <option value="5">5</option>
+                <option value="10" selected>10</option>
+                <option value="20">20</option>
+                <option value="50">50</option>
+              </select>
+            </label>
+          </div>
+          <div class="action-buttons">
+            <button type="submit">Search</button>
+            <button type="button" id="clearBtn" class="secondary">Clear</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <section id="results">
+      <div id="summary">
+        <span id="totalBadge" class="badge hidden"></span>
+        <span id="loading" class="loading hidden">Loading…</span>
+      </div>
+      <ul id="providerList"></ul>
+      <div id="pagination" class="pagination hidden">
+        <button id="prevBtn" disabled>Prev</button>
+        <span id="pageInfo"></span>
+        <button id="nextBtn" disabled>Next</button>
+      </div>
+    </section>
+
+    <section id="myProfile" class="hidden">
+      <h2>My Profile</h2>
+      <form id="profileForm">
+        <div class="row">
+          <label>NPI
+            <input type="text" id="profileNpi" placeholder="1497311658" maxlength="10" />
+          </label>
+          <label>Email
+            <input type="email" id="profileEmail" placeholder="you@example.com" />
+          </label>
+          <label>Website
+            <input type="url" id="profileWebsite" placeholder="https://example.com" />
+          </label>
+        </div>
+        <div class="row">
+          <label>Specialties (comma-separated)
+            <input type="text" id="profileSpecialties" placeholder="MH, CBT" />
+          </label>
+          <label>Bio
+            <textarea id="profileBio" rows="4" placeholder="Short biography"></textarea>
+          </label>
+        </div>
+        <div class="row actions">
+          <div class="action-buttons">
+            <button type="button" id="loadProfileBtn" class="secondary">Load</button>
+            <button type="submit">Save</button>
+            <button type="button" id="deleteProfileBtn" class="secondary">Delete</button>
+          </div>
+        </div>
+        <small class="hint">Tip: Enter your NPI and click Load to fetch existing details. Saving will create or update your public profile.</small>
+      </form>
+    </section>
+
+    <section id="cases" class="hidden">
+      <h2>Cases</h2>
+  <div class="card" style="margin-bottom:.75rem;">
+        <form id="createCaseForm" class="inline-form">
+          <label>Title
+            <input type="text" id="newCaseTitle" placeholder="Case title" />
+          </label>
+          <button type="submit">Create Case</button>
+        </form>
+        <form id="openCaseForm" class="inline-form">
+          <label>Open by ID
+            <input type="text" id="openCaseId" placeholder="paste case id" />
+          </label>
+          <button type="submit" class="secondary">Open</button>
+        </form>
+        <small class="hint">Tip: Create a case, then add members, notes, and attachments. Consent may be required depending on settings.</small>
+        <div id="recentCasesWrap" style="margin-top:.75rem;">
+          <div class="title">Recent Cases</div>
+          <div id="recentCases" class="pill-row"></div>
+        </div>
+      </div>
+
+      <div id="casePanel" class="hidden">
+        <div class="card">
+          <div class="title">Case <span id="caseIdText" class="meta"></span>
+            <button id="copyCaseLinkBtn" class="small-btn secondary" style="margin-left:.5rem;">Copy Link</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="title">Members</div>
+            <ul id="caseMembers"></ul>
+            <form id="addMemberForm" class="inline-form">
+              <label>Username
+                <input type="text" id="memberUsername" placeholder="user" />
+              </label>
+              <label>Role
+                <select id="memberRole">
+                  <option value="MEMBER">MEMBER</option>
+                  <option value="VIEWER">VIEWER</option>
+                  <option value="OWNER">OWNER</option>
+                </select>
+              </label>
+              <button type="submit">Add</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="title">Consent & Access</div>
+            <div class="actions">
+              <button id="grantConsentBtn" class="secondary">Grant Consent</button>
+              <button id="revokeConsentBtn" class="secondary">Revoke Consent</button>
+            </div>
+            <form id="breakGlassForm" class="inline-form">
+              <label>Reason
+                <input type="text" id="breakGlassReason" placeholder="reason for break-glass" />
+              </label>
+              <button type="submit">Break Glass</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="title">Notes</div>
+            <ul id="caseNotes"></ul>
+            <form id="addNoteForm">
+              <label>New Note
+                <textarea id="noteContent" rows="3" placeholder="Add a note..."></textarea>
+              </label>
+              <div class="actions"><button type="submit">Add Note</button></div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="title">Attachments</div>
+            <ul id="caseAttachments"></ul>
+            <form id="uploadForm" class="inline-form">
+              <input type="file" id="uploadFile" />
+              <button type="submit">Upload</button>
+            </form>
+            <small class="hint">If you hit a rate limit, try again after the suggested time.</small>
+          </div>
+
+          <div class="card">
+            <div class="title">Tasks</div>
+            <ul id="caseTasks"></ul>
+            <form id="addTaskForm" class="inline-form">
+              <label>Title
+                <input type="text" id="taskTitle" placeholder="Describe the task" />
+              </label>
+              <label>Assignee
+                <input type="text" id="taskAssignee" placeholder="username" />
+              </label>
+              <label>Due
+                <input type="datetime-local" id="taskDueAt" />
+              </label>
+              <button type="submit">Add Task</button>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="title">Activity</div>
+            <form id="auditFilterForm" class="inline-form">
+              <label>Actor
+                <input type="text" id="auditActor" placeholder="username contains" />
+              </label>
+              <label>Action
+                <select id="auditAction">
+                  <option value="">Any</option>
+                  <option value="CASE_CREATE">CASE_CREATE</option>
+                  <option value="CASE_READ">CASE_READ</option>
+                  <option value="CASE_MEMBERS_LIST">CASE_MEMBERS_LIST</option>
+                  <option value="CASE_MEMBER_ADD">CASE_MEMBER_ADD</option>
+                  <option value="CASE_MEMBER_REMOVE">CASE_MEMBER_REMOVE</option>
+                  <option value="CASE_NOTES_LIST">CASE_NOTES_LIST</option>
+                  <option value="CASE_NOTE_ADD">CASE_NOTE_ADD</option>
+                  <option value="ATTACHMENT_LIST">ATTACHMENT_LIST</option>
+                  <option value="ATTACHMENT_UPLOAD">ATTACHMENT_UPLOAD</option>
+                  <option value="ATTACHMENT_DOWNLOAD">ATTACHMENT_DOWNLOAD</option>
+                  <option value="CONSENT_GRANT">CONSENT_GRANT</option>
+                  <option value="CONSENT_REVOKE">CONSENT_REVOKE</option>
+                  <option value="BREAK_GLASS_GRANT">BREAK_GLASS_GRANT</option>
+                </select>
+              </label>
+              <label>Since
+                <input type="datetime-local" id="auditSince" />
+              </label>
+              <label>Until
+                <input type="datetime-local" id="auditUntil" />
+              </label>
+              <button type="submit" class="secondary">Apply</button>
+              <button type="button" id="auditClearBtn" class="secondary">Clear</button>
+            </form>
+            <ul id="caseAudit"></ul>
+            <div class="actions">
+              <button type="button" id="loadMoreAuditBtn" class="btn btn--sm">Load more…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="orgs" class="hidden">
+      <h2>Organizations</h2>
+      <div class="card" style="margin-bottom:.75rem;">
+        <form id="createOrgForm" class="inline-form">
+          <label>Name
+            <input type="text" id="newOrgName" placeholder="Team Alpha" />
+          </label>
+          <button type="submit">Create</button>
+        </form>
+        <small class="hint">Create a group, invite members, and manage join policy.</small>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="title">All Organizations</div>
+          <ul id="orgList"></ul>
+        </div>
+        <div class="card">
+          <div class="title">My Organizations</div>
+          <ul id="myOrgList"></ul>
+        </div>
+
+        <div class="card hidden" id="orgDetails">
+          <div class="title">Org <span id="orgNameText" class="meta"></span></div>
+          <div id="orgActions" class="actions">
+            <button id="joinOrgBtn" class="secondary">Join</button>
+            <button id="acceptInviteBtn" class="secondary">Accept Invite</button>
+          </div>
+          <div id="orgAdminPanel" class="hidden" style="margin-top:.5rem;">
+            <div class="title">Admin</div>
+            <form id="setPolicyForm" class="inline-form">
+              <label>Join Policy
+                <select id="orgPolicy">
+                  <option value="OPEN">OPEN</option>
+                  <option value="INVITE_ONLY">INVITE_ONLY</option>
+                </select>
+              </label>
+              <button type="submit" class="secondary">Update</button>
+            </form>
+            <form id="inviteForm" class="inline-form">
+              <label>Invite Username
+                <input type="text" id="inviteUsername" placeholder="user" />
+              </label>
+              <button type="submit">Invite</button>
+            </form>
+          </div>
+
+          <div class="title" style="margin-top:.5rem;">Members</div>
+          <ul id="orgMembers"></ul>
+          <div class="actions">
+            <button id="leaveOrgBtn" class="secondary">Leave Organization</button>
+          </div>
+          <div id="invitesPanel" class="hidden" style="margin-top:.5rem;">
+            <div class="title">Pending Invites</div>
+            <ul id="orgInvites"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <small>Demo app powered by Spring Boot</small>
+  </footer>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <script src="/js/auth.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    // Initialize auth/session context and personalize UI
+    (async function(){
+      const ctx = await (window.axon?.init?.() || Promise.resolve({authenticated:false, roles:[]}));
+      try {
+        if (ctx.authenticated){ document.getElementById('navMine').classList.remove('hidden'); }
+  if (ctx.authenticated){ document.getElementById('accountLink').classList.remove('hidden'); }
+        if (Array.isArray(ctx.roles) && ctx.roles.includes('ROLE_MODERATOR')){
+          document.getElementById('navModeration').classList.remove('hidden');
+        }
+      } catch {}
+      // Remember provider search page size
+      try {
+        const sel = document.getElementById('pageSize');
+        const saved = window.axon?.get?.('providers_page_size');
+        if (saved) sel.value = saved;
+        sel.addEventListener('change', ()=> window.axon?.set?.('providers_page_size', sel.value));
+      } catch {}
+      // Wire logout link to clear cookies and storage via API
+      try {
+        const logoutA = document.getElementById('logoutLink');
+        logoutA.addEventListener('click', (e)=>{ e.preventDefault(); window.axon?.logout?.(); });
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

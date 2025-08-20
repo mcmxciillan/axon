@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login • Axon</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .auth-card{ max-width:480px; margin:48px auto; padding:24px; background:#fff; border:1px solid #e2e8f0; border-radius:12px; }
+    .auth-card h1{ margin:0 0 12px; font-size:22px; }
+    .auth-card .hint{ color:#64748b; font-size:12px; }
+    .row{ display:flex; gap:16px; margin:8px 0; }
+    .row label{ flex:1; display:flex; flex-direction:column; gap:6px; }
+    .actions{ display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:12px; }
+    .toast-container{ position:fixed; right:12px; bottom:12px; z-index:1000; }
+    .toast{ background:#334155; color:#fff; padding:8px 12px; border-radius:8px; margin-top:8px; font-size:14px; }
+    .toast--info{ background:#4f46e5; }
+    .toast--warn{ background:#c2410c; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="auth-card">
+      <h1>Welcome back</h1>
+      <p class="hint">Sign in with your email and password.</p>
+      <form id="loginForm">
+        <div class="row">
+          <label>Email
+            <input type="email" id="email" autocomplete="username" required placeholder="you@example.com" />
+          </label>
+        </div>
+        <div class="row">
+          <label>Password
+            <input type="password" id="password" autocomplete="current-password" required />
+          </label>
+        </div>
+        <div class="actions">
+          <a href="/register.html" class="secondary">Create account</a>
+          <a href="/reset.html" class="secondary">Forgot password?</a>
+          <button type="submit">Sign in</button>
+        </div>
+      </form>
+      <p class="hint" style="margin-top:8px;">By signing in you agree to our acceptable use policy.</p>
+    </div>
+  </main>
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+  <script src="/js/auth.js"></script>
+  <script>
+    (async function(){
+      const ctx = await (window.axon?.init?.() || { authenticated:false });
+      if (ctx.authenticated){ window.location.replace('/'); }
+    })();
+
+    const form = document.getElementById('loginForm');
+    const toastContainer = document.getElementById('toastContainer');
+    function toast(msg, type='info'){
+      const div = document.createElement('div');
+      let cls = 'toast';
+      if (type === 'warn') cls += ' toast--warn';
+      else if (type === 'info') cls += ' toast--info';
+      div.className = cls;
+      div.textContent = msg;
+      toastContainer.appendChild(div);
+      setTimeout(()=> div.remove(), 3500);
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!email || !password){ toast('Enter email and password', 'warn'); return; }
+      try {
+        const r = await fetch('/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ email, password }) });
+        if (r.status === 429){
+          const ra = r.headers.get('Retry-After') || '?';
+          toast(`Too many attempts. Try again in ${ra}s`, 'warn');
+          return;
+        }
+        if (r.status === 423){
+          const ra = r.headers.get('Retry-After') || '?';
+          toast(`Account locked. Try again in ${ra}s`, 'warn');
+          return;
+        }
+        if (!r.ok){ toast('Invalid credentials', 'warn'); return; }
+        toast('Signed in', 'info');
+        setTimeout(()=> window.location.replace('/'), 400);
+      } catch(err){ console.error(err); toast('Network error during login', 'warn'); }
+    });
+  </script>
+</body>
+</html>
