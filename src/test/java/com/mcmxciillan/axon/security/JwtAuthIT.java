@@ -45,7 +45,7 @@ class JwtAuthIT {
         HttpHeaders h = new HttpHeaders();
         h.setContentType(MediaType.APPLICATION_JSON);
         h.setBearerAuth(token);
-        var req = new ForumController.CreateThreadRequest("JWT posting", "Hello from JWT", true);
+        var req = new ForumController.CreateThreadRequest("JWT posting", "Hello from JWT", true, "");
         var created = rest.postForEntity(url("/forum/threads"), new HttpEntity<>(req, h), ForumThread.class);
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         assertThat(created.getBody()).isNotNull();

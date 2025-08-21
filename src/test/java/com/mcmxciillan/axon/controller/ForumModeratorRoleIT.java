@@ -39,7 +39,8 @@ class ForumModeratorRoleIT {
         var user = rest.withBasicAuth("user", "test-user");
         ForumThread t = user.postForEntity(url("/forum/threads"),
                 new HttpEntity<>(
-                        new com.mcmxciillan.axon.controller.ForumController.CreateThreadRequest("t", "b", true), json),
+                        new com.mcmxciillan.axon.controller.ForumController.CreateThreadRequest("t", "b", true, ""),
+                        json),
                 ForumThread.class).getBody();
         assertThat(t).isNotNull();
         // Approve as moderator

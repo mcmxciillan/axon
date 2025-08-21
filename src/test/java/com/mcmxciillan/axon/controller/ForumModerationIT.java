@@ -36,7 +36,7 @@ class ForumModerationIT {
     @Test
     void approving_makes_thread_visible_publicly() {
         TestRestTemplate user = rest.withBasicAuth("clinician", "test-clin");
-        var req = new ForumController.CreateThreadRequest("Peer support question", "Contact 919-555-1234", true);
+        var req = new ForumController.CreateThreadRequest("Peer support question", "Contact 919-555-1234", true, "");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<ForumThread> created = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, headers),

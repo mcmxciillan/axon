@@ -14,6 +14,11 @@
     .actions{ display:flex; gap:8px; align-items:center; justify-content:flex-end; margin-top:12px; }
     .meta{ color:#64748b; font-size:12px; }
     .pill{ display:inline-block; padding:2px 8px; border-radius:9999px; background:#eef2ff; color:#3730a3; font-size:12px; margin-left:6px; }
+  .sessions{ margin-top:20px; }
+  .session-list{ display:flex; flex-direction:column; gap:8px; }
+  .session-item{ display:flex; justify-content:space-between; align-items:center; border:1px solid #e2e8f0; border-radius:8px; padding:8px 12px; }
+  .muted{ color:#64748b; font-size:12px; }
+  .btn-danger{ background:#b91c1c; color:#fff; }
   </style>
 </head>
 <body>
@@ -24,6 +29,7 @@
         <button id="logoutBtn" class="secondary">Logout</button>
       </div>
       <div id="who" class="meta"></div>
+  <div id="roleBadges" style="margin:.25rem 0 .5rem 0;"></div>
 
       <div class="grid-2" style="margin-top:12px;">
         <div>
@@ -97,6 +103,28 @@
             <div id="verifyRequestStatus" class="meta"></div>
           </details>
         </div>
+        <div>
+          <div class="title">Clinician access</div>
+          <p class="meta">Add clinician role to unlock moderation and Navigator submissions.</p>
+          <form id="clinRoleForm" class="inline-form">
+            <label>State
+              <input type="text" id="clinState" maxlength="2" placeholder="NC" />
+            </label>
+            <label>License
+              <input type="text" id="clinLicense" placeholder="12345" />
+            </label>
+            <button type="submit" class="secondary">Apply Clinician Role</button>
+          </form>
+          <small class="muted">We may ask for additional verification.</small>
+        </div>
+        <div>
+          <div class="title">Devices & Sessions</div>
+          <p class="meta">Active sessions where you're signed in. Revoking signs that device out.</p>
+          <div id="sessions" class="sessions">
+            <ul id="sessionList" class="session-list" aria-live="polite"></ul>
+            <div id="sessionsEmpty" class="muted">No active sessions.</div>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -120,7 +148,9 @@
   const currentPassword = document.getElementById('currentPassword');
   const newPassword = document.getElementById('newPassword');
   const confirmPassword = document.getElementById('confirmPassword');
-    const toastContainer = document.getElementById('toastContainer');
+  const toastContainer = document.getElementById('toastContainer');
+  const sessionList = document.getElementById('sessionList');
+  const sessionsEmpty = document.getElementById('sessionsEmpty');
     function toast(msg, type='info'){
       const div = document.createElement('div');
       let cls = 'toast';
@@ -136,6 +166,12 @@
       const ctx = await (window.axon?.init?.() || { authenticated:false });
       if (!ctx.authenticated){ window.location.replace('/login.html'); return; }
       who.textContent = `${ctx.displayName || ctx.username} \u2014 ${ctx.username}`;
+      try {
+        const rb = document.getElementById('roleBadges');
+        rb.innerHTML='';
+        (Array.isArray(ctx.roles)?ctx.roles:[]).forEach(r=>{ const span=document.createElement('span'); span.className='pill'; span.textContent=r.replace('ROLE_',''); rb.appendChild(span); });
+        const ver=document.createElement('span'); ver.className='pill'; ver.textContent=(ctx.verified?'Verified':'Unverified'); rb.appendChild(ver);
+      } catch {}
       logoutBtn.addEventListener('click', (e)=>{ e.preventDefault(); window.axon?.logout?.(); });
       try {
         verifiedVal.textContent = String(ctx.verified || false);
@@ -144,8 +180,70 @@
         if (ctx.bio) bio.value = ctx.bio;
         if (ctx.stateOfLicensure) state.value = ctx.stateOfLicensure;
         if (ctx.licenseNumber) license.value = ctx.licenseNumber;
+        await loadSessions();
       } catch {}
     })();
+
+    function sessionStatus(s, now){
+      if (s.revoked) return 'Revoked';
+      const expired = new Date(s.expiresAt).getTime() < now;
+      return expired ? 'Expired' : 'Active';
+    }
+
+    function renderSessionItem(s, now){
+      const li = document.createElement('li');
+      li.className = 'session-item';
+      const expires = new Date(s.expiresAt).toLocaleString();
+      const created = new Date(s.createdAt).toLocaleString();
+      const status = sessionStatus(s, now);
+      const left = document.createElement('div');
+      left.innerHTML = `<div><strong>${status}</strong> <span class="muted">created ${created}</span></div>
+                        <div class="muted">expires ${expires}${s.replaced ? ' • rotated' : ''}</div>`;
+      const right = document.createElement('div');
+      const btn = document.createElement('button');
+      btn.textContent = s.revoked ? 'Revoked' : 'Revoke';
+      if (s.revoked) btn.disabled = true;
+      btn.className = 'secondary btn-danger';
+      btn.setAttribute('aria-label','Revoke this session');
+      btn.addEventListener('click', async ()=>{
+        await revokeSession(s.id, btn);
+      });
+      right.appendChild(btn);
+      li.appendChild(left);
+      li.appendChild(right);
+      return li;
+    }
+
+    async function revokeSession(id, btn){
+      btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Revoking…';
+      try {
+        const res = await fetch(`/auth/sessions/${id}`, { method:'DELETE' });
+        if (!res.ok) throw new Error();
+        toast('Session revoked', 'info');
+        await loadSessions();
+      } catch {
+        toast('Failed to revoke session', 'warn');
+        btn.disabled = false; btn.textContent = prev;
+      }
+    }
+
+    async function loadSessions(){
+      try {
+        const r = await fetch('/auth/sessions');
+        if (!r.ok) throw new Error('sessions');
+        const data = await r.json();
+        const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+        sessionList.innerHTML = '';
+        if (!sessions.length){ sessionsEmpty.style.display = 'block'; return; }
+        sessionsEmpty.style.display = 'none';
+        const now = Date.now();
+        sessions.forEach(s => sessionList.appendChild(renderSessionItem(s, now)));
+      } catch(err){
+        console.error(err);
+        sessionsEmpty.style.display = 'block';
+        sessionsEmpty.textContent = 'Unable to load sessions.';
+      }
+    }
 
     profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -159,14 +257,15 @@
     });
 
     // Request verification token (auth-required)
-    requestVerifyBtn.addEventListener('click', async (e) => {
+  requestVerifyBtn.addEventListener('click', async (e) => {
       e.preventDefault();
+    requestVerifyBtn.disabled = true;
       try {
         const res = await fetch('/auth/verify/request', { method: 'POST' });
         if (res.status === 429) {
           const ra = res.headers.get('Retry-After');
           toast(`Too many requests. Try again in ${ra || '?'}s`, 'warn');
-          return;
+      return;
         }
         if (res.status === 401) { toast('Login required', 'warn'); return; }
         if (!res.ok) { toast(`Request failed: ${res.status}`, 'warn'); return; }
@@ -179,6 +278,7 @@
         }
         toast('Verification requested', 'info');
       } catch(err) { console.error(err); toast('Network error requesting verification', 'warn'); }
+    finally { requestVerifyBtn.disabled = false; }
     });
 
     // Confirm verification with token
@@ -186,12 +286,16 @@
       e.preventDefault();
       const token = verifyTokenInput.value.trim();
       if (!token) { toast('Token required', 'warn'); return; }
+      const btn = verifyConfirmForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      const prev = btn.textContent; btn.textContent = 'Confirming…';
       try {
         const r = await fetch('/auth/verify/confirm', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ token }) });
         if (!r.ok) { toast('Invalid or expired token', 'warn'); return; }
         verifiedVal.textContent = 'true';
         toast('Account verified', 'info');
       } catch(err){ console.error(err); toast('Network error confirming verification', 'warn'); }
+      finally { btn.disabled = false; btn.textContent = prev; }
     });
 
     passwordForm.addEventListener('submit', async (e) => {
@@ -201,6 +305,8 @@
       const confirm = confirmPassword.value;
       if (!next || next.length < 8) { toast('Password too short', 'warn'); return; }
       if (next !== confirm) { toast('Passwords do not match', 'warn'); return; }
+      const btn = passwordForm.querySelector('button[type="submit"]');
+      btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Updating…';
       try {
         const r = await fetch('/auth/change-password', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ currentPassword: curr, newPassword: next }) });
         if (r.status === 429) {
@@ -213,7 +319,28 @@
         toast('Password updated', 'info');
         currentPassword.value = newPassword.value = confirmPassword.value = '';
       } catch(err){ console.error(err); toast('Network error changing password', 'warn'); }
+      finally { btn.disabled = false; btn.textContent = prev; }
     });
+
+    // Apply clinician role from Account screen
+    try {
+      const clinForm = document.getElementById('clinRoleForm');
+      clinForm.addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        const state = document.getElementById('clinState').value.trim();
+        const lic = document.getElementById('clinLicense').value.trim();
+        if (!/^[A-Za-z]{2}$/.test(state)){ toast('Use 2-letter state code'); return; }
+        if (!lic){ toast('Enter license number'); return; }
+        const btn = clinForm.querySelector('button[type="submit"]');
+        btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Applying…';
+        try {
+          const r = await fetch('/auth/roles/clinician/apply', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ stateOfLicensure: state, licenseNumber: lic }) });
+          if (!r.ok){ toast('Apply failed', 'warn'); btn.disabled = false; btn.textContent = prev; return; }
+          toast('Clinician role activated', 'info');
+          btn.textContent = 'Clinician role active';
+        } catch { btn.disabled = false; btn.textContent = prev; toast('Network error', 'warn'); }
+      });
+    } catch {}
   </script>
 </body>
 </html>

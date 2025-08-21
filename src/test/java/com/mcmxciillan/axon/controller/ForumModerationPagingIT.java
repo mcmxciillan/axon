@@ -42,8 +42,8 @@ class ForumModerationPagingIT {
         json.setContentType(MediaType.APPLICATION_JSON);
 
         // Create 2 pending threads
-        var tReq1 = new ForumController.CreateThreadRequest("T1", "Body one", true);
-        var tReq2 = new ForumController.CreateThreadRequest("T2", "Body two", true);
+        var tReq1 = new ForumController.CreateThreadRequest("T1", "Body one", true, "");
+        var tReq2 = new ForumController.CreateThreadRequest("T2", "Body two", true, "");
         ResponseEntity<ForumThread> t1 = clinician.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq1, json),
                 ForumThread.class);
         ResponseEntity<ForumThread> t2 = clinician.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq2, json),

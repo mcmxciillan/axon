@@ -33,7 +33,7 @@ class ForumControllerIT {
     void create_anonymous_thread_strips_pii_and_is_pending_until_approved() {
         TestRestTemplate user = rest.withBasicAuth("user", "test-user");
         var req = new ForumController.CreateThreadRequest("Help with insurance claim",
-                "Email me at john.doe@example.com or call 919-555-1234", true);
+                "Email me at john.doe@example.com or call 919-555-1234", true, "");
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         ResponseEntity<ForumThread> created = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, headers),

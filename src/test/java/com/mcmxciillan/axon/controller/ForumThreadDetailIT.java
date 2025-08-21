@@ -41,7 +41,7 @@ class ForumThreadDetailIT {
         json.setContentType(MediaType.APPLICATION_JSON);
 
         // Create thread (pending)
-        var req = new ForumController.CreateThreadRequest("Title detail", "Body", true);
+        var req = new ForumController.CreateThreadRequest("Title detail", "Body", true, "");
         ForumThread t = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, json), ForumThread.class)
                 .getBody();
         assertThat(t).isNotNull();

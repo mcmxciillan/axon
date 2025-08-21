@@ -94,7 +94,7 @@ class AuthRefreshIT {
         HttpHeaders authHeaders = new HttpHeaders();
         authHeaders.setContentType(MediaType.APPLICATION_JSON);
         authHeaders.put(HttpHeaders.COOKIE, Arrays.asList("AXON_JWT=" + jwtValue));
-        var threadReq = new ForumController.CreateThreadRequest("From Refresh", "hello", false);
+        var threadReq = new ForumController.CreateThreadRequest("From Refresh", "hello", false, "");
         ResponseEntity<ForumThread> created = rest.postForEntity(URI.create(url("/forum/threads")),
                 new HttpEntity<>(threadReq, authHeaders), ForumThread.class);
         assertThat(created.getStatusCode().value()).isEqualTo(201);

@@ -38,6 +38,17 @@
             <input type="password" id="confirmPassword" placeholder="••••••••" required />
           </label>
         </div>
+        <details style="margin:.5rem 0;">
+          <summary>I'm a clinician</summary>
+          <div class="row">
+            <label>State of licensure
+              <input type="text" id="clinState" maxlength="2" placeholder="NC" />
+            </label>
+            <label>License number
+              <input type="text" id="clinLicense" placeholder="12345" />
+            </label>
+          </div>
+        </details>
         <div class="row actions">
           <button type="submit">Create Account</button>
         </div>
@@ -85,8 +96,23 @@
         try {
           const r = await fetch('/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ firstName, lastName, name, email, password }) });
           if (r.status === 201){
+            // Auto-login right after registration
+            try {
+              const lr = await fetch('/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ email, password }) });
+              if (lr.ok){
+                // If clinician details provided, apply role
+                const st = (document.getElementById('clinState').value||'').trim();
+                const lic = (document.getElementById('clinLicense').value||'').trim();
+                if (/^[A-Za-z]{2}$/.test(st) && lic){
+                  try { await fetch('/auth/roles/clinician/apply', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ stateOfLicensure: st, licenseNumber: lic }) }); } catch {}
+                }
+                toast('Account created. You are now signed in.', 'info');
+                setTimeout(()=> location.href='/dashboard.html', 600);
+                return;
+              }
+            } catch {}
             toast('Account created. You can now login. Remember to verify your account if prompted.', 'info');
-            setTimeout(()=> location.href='/', 1400);
+            setTimeout(()=> location.href='/login.html', 1200);
           }
           else if (r.status === 409){ toast('Email already in use', 'warn'); }
           else { const t = await r.text(); toast(`Failed: ${t || r.status}`, 'error'); }

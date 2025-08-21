@@ -23,4 +23,14 @@ public interface ForumPostRepository extends JpaRepository<ForumPost, String> {
 
     Page<ForumPost> findByStatusAndAuthorUsername(ForumPost.ModerationStatus status, String authorUsername,
             Pageable pageable);
+
+    long countByAuthorUsernameAndStatus(String authorUsername, ForumPost.ModerationStatus status);
+
+    Page<ForumPost> findByStatusAndAuthorUsernameAndCreatedAtAfter(
+            ForumPost.ModerationStatus status,
+            String authorUsername,
+            java.time.Instant createdAt,
+            Pageable pageable);
+
+    java.util.List<ForumPost> findTop200ByAuthorUsernameOrderByCreatedAtDesc(String authorUsername);
 }

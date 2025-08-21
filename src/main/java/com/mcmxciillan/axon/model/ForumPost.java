@@ -7,9 +7,13 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Index;
 
 @Entity
-@Table(name = "forum_posts")
+@Table(name = "forum_posts", indexes = {
+    @Index(name = "idx_post_thread_status", columnList = "threadId,status"),
+    @Index(name = "idx_post_author_created", columnList = "authorUsername,createdAt")
+})
 public class ForumPost {
 
     public enum ModerationStatus {

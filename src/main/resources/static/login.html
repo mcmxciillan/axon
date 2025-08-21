@@ -48,7 +48,7 @@
   <script>
     (async function(){
       const ctx = await (window.axon?.init?.() || { authenticated:false });
-      if (ctx.authenticated){ window.location.replace('/'); }
+      if (ctx.authenticated){ window.location.replace('/dashboard.html'); }
     })();
 
     const form = document.getElementById('loginForm');
@@ -82,8 +82,8 @@
           return;
         }
         if (!r.ok){ toast('Invalid credentials', 'warn'); return; }
-        toast('Signed in', 'info');
-        setTimeout(()=> window.location.replace('/'), 400);
+  toast('Signed in', 'info');
+  setTimeout(()=> window.location.replace('/dashboard.html'), 300);
       } catch(err){ console.error(err); toast('Network error during login', 'warn'); }
     });
   </script>

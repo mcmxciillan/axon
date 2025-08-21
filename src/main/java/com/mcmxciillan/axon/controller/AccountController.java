@@ -10,6 +10,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,6 +40,7 @@ public class AccountController {
     private static final String AUTH_PATH = "/auth";
     private static final String KEY_REASON = "reason";
     private static final String KEY_EMAIL = "email";
+    private static final String KEY_ROLES = "roles";
     private static final String REASON_RATE_LIMITED = "rate_limited";
     private static final String KEY_TOKEN = "token";
     private static final String MSG_WEAK_PASSWORD = "weak password";
@@ -75,6 +79,31 @@ public class AccountController {
     private long verifyRequestWindowSeconds;
     @org.springframework.beans.factory.annotation.Value("${app.auth.return-tokens-in-response:true}")
     private boolean returnTokensInResponse;
+
+    @GetMapping("/sessions")
+    public ResponseEntity<Object> listSessions(Authentication auth) {
+        if (auth == null)
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        var sessions = refreshTokens.listForUser(auth.getName()).stream()
+                .map(rt -> Map.of(
+                        "id", rt.getId(),
+                        "createdAt", rt.getCreatedAt().toString(),
+                        "expiresAt", rt.getExpiresAt().toString(),
+                        "revoked", rt.isRevoked(),
+                        "replaced", rt.getReplacedByTokenHash() != null))
+                .toList();
+        return ResponseEntity.ok(Map.of("sessions", sessions));
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    public ResponseEntity<Object> revokeSession(@PathVariable("id") java.util.UUID id, Authentication auth) {
+        if (auth == null)
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        boolean ok = refreshTokens.revokeById(id, auth.getName());
+        if (!ok)
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("ok", false));
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
 
     @PostMapping("/register")
     public ResponseEntity<Object> register(@RequestBody RegisterReq req) {
@@ -148,7 +177,7 @@ public class AccountController {
                     accounts.clearFailedLogins(u);
                     ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
                     if (jwt.isEnabled()) {
-                        String token = jwt.create(Map.of("sub", u.getEmail(), "roles", u.getRoles()));
+                        String token = jwt.create(Map.of("sub", u.getEmail(), KEY_ROLES, u.getRoles()));
                         ResponseCookie cookie = ResponseCookie.from(JWT_COOKIE, token)
                                 .httpOnly(true)
                                 .secure(cookieSecure)
@@ -216,7 +245,7 @@ public class AccountController {
                             .orElse("USER");
                     java.util.List<String> roles = java.util.Arrays.stream(rolesCsv.split(","))
                             .map(String::trim).filter(s -> !s.isEmpty()).toList();
-                    String jwtToken = jwt.create(Map.of("sub", email, "roles", roles));
+                    String jwtToken = jwt.create(Map.of("sub", email, KEY_ROLES, roles));
                     ResponseCookie jwtCookie = ResponseCookie.from(JWT_COOKIE, jwtToken)
                             .httpOnly(true)
                             .secure(cookieSecure)
@@ -293,6 +322,33 @@ public class AccountController {
                 "verified", u.isVerified()));
     }
 
+    @PostMapping("/roles/clinician/apply")
+    public ResponseEntity<Object> applyClinician(@RequestBody ClinicianApplyReq req, Authentication auth) {
+        if (auth == null)
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        try {
+            UserAccount u = accounts.applyClinicianRole(auth.getName(), req.getStateOfLicensure(),
+                    req.getLicenseNumber());
+            ResponseEntity.BodyBuilder builder = ResponseEntity.ok();
+            if (jwt.isEnabled()) {
+                String token = jwt.create(Map.of("sub", u.getEmail(), KEY_ROLES, u.getRoles()));
+                ResponseCookie cookie = ResponseCookie.from(JWT_COOKIE, token)
+                        .httpOnly(true)
+                        .secure(cookieSecure)
+                        .path("/")
+                        .sameSite(cookieSameSite)
+                        .build();
+                builder.header(HEADER_SET_COOKIE, cookie.toString());
+            }
+            return builder.body(Map.of(
+                    KEY_ROLES, u.getRoles(),
+                    "stateOfLicensure", u.getStateOfLicensure(),
+                    "licenseNumber", u.getLicenseNumber()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(ex.getMessage());
+        }
+    }
+
     @Data
     public static class RegisterReq {
         private String name; // legacy support
@@ -316,6 +372,12 @@ public class AccountController {
     @Data
     public static class ProfileReq {
         private String bio;
+        private String stateOfLicensure;
+        private String licenseNumber;
+    }
+
+    @Data
+    public static class ClinicianApplyReq {
         private String stateOfLicensure;
         private String licenseNumber;
     }

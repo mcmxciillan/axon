@@ -3,10 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
-      <h1>Peer Support Forum</h1>
-      <button class="btn" id="logoutBtn" style="background:#475569;">Logout</button>
-    </div>
+  <title>Peer Support Forum</title>
   <style>
     body { background:#f8fafc; color:#1e293b; font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, sans-serif; }
     .container { max-width: 72rem; margin: 0 auto; padding: 1rem; }
@@ -19,17 +16,26 @@
 </head>
 <body>
   <div class="container">
-    <h1>Peer Support Forum</h1>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
+      <h1>Peer Support Forum</h1>
+      <button class="btn" id="logoutBtn" style="background:#475569;">Logout</button>
+    </div>
 
     <div class="card">
       <h2>Create Thread</h2>
       <div>
-  <label for="title">Title</label>
-  <input id="title" placeholder="What would you like to discuss?" />
+        <label for="title">Title</label>
+        <input id="title" placeholder="What would you like to discuss?" />
       </div>
       <div>
-  <label for="content">Content</label>
-  <textarea id="content" rows="4" placeholder="Share your question or experience (no PII)"></textarea>
+        <label for="content">Content</label>
+        <textarea id="content" rows="4" placeholder="Share your question or experience (no PII)"></textarea>
+      </div>
+      <div>
+        <label for="topics">Topics (comma-separated)</label>
+        <input id="topics" placeholder="e.g., burnout, billing issue, CBT" list="topicSuggestions" />
+        <datalist id="topicSuggestions"></datalist>
+        <p class="muted">Up to 10 short tags; we normalize case and trim automatically.</p>
       </div>
       <div>
         <label><input type="checkbox" id="anon" checked /> Post anonymously</label>
@@ -41,6 +47,13 @@
 
     <div class="card">
       <h2>Threads</h2>
+      <div style="display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; flex-wrap:wrap;">
+  <label for="topicFilter" class="muted">Filter by topic</label>
+  <input id="topicFilter" placeholder="e.g., burnout" style="max-width:16rem;" list="topicSuggestions" />
+        <button class="btn" id="applyTopic">Apply</button>
+        <button class="btn" id="clearTopic" style="background:#475569;">Clear</button>
+        <span class="muted" id="activeTopicLabel"></span>
+      </div>
       <div style="display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem;">
         <label for="pageSize" class="muted">Per page</label>
         <select id="pageSize">
@@ -61,40 +74,51 @@
       </div>
     </div>
   </div>
+
   <script src="/js/auth.js"></script>
   <script>
-    let pageNum=0, size=10, totalPages=1;
+    let pageNum = 0, size = 10, totalPages = 1, activeTopic = '';
     async function fetchJson(url){
       const r = await fetch(url);
       if(!r.ok) throw new Error('Request failed: '+r.status);
       return r.json();
     }
+    function escapeHtml(s){ return s ? String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) : ''; }
     async function loadThreads(){
       const status = document.getElementById('status');
       status.textContent = 'Loading…';
       try {
-        const page = await fetchJson(`/forum/threads?page=${pageNum}&size=${size}`);
-      const list = document.getElementById('threads');
-      list.innerHTML='';
-      const items = page.content || [];
-      if(items.length===0){ list.innerHTML = '<p class="muted">No threads yet. Create the first!</p>'; return; }
-      items.forEach(t => {
-        const div = document.createElement('div');
-        div.className='card';
-        const link = `/forum-thread.html?id=${encodeURIComponent(t.id)}`;
-        const by = t.anonymous ? 'Anonymous' : (t.authorDisplayName || '');
-        div.innerHTML = `<h3><a href="${link}">${escapeHtml(t.title)}</a></h3><p>${escapeHtml(t.content)}</p><p class="muted">${new Date(t.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
-        list.appendChild(div);
-      });
-      totalPages = page.totalPages || 1;
-        document.getElementById('pager').textContent = `Page ${pageNum+1} of ${totalPages}`;
+        const topicParam = activeTopic && activeTopic.trim() ? '&topic=' + encodeURIComponent(activeTopic.trim()) : '';
+        const page = await fetchJson('/forum/threads?page=' + pageNum + '&size=' + size + topicParam);
+        const list = document.getElementById('threads');
+        list.innerHTML='';
+        const items = page.content || [];
+        if(items.length===0){ list.innerHTML = '<p class="muted">No threads yet. Create the first!</p>'; return; }
+        items.forEach(t => {
+          const div = document.createElement('div');
+          div.className='card';
+          const link = '/forum-thread.html?id=' + encodeURIComponent(t.id);
+          const by = t.anonymous ? 'Anonymous' : (t.authorDisplayName || '');
+          const tags = (t.topics||[]).map(tp=>
+            '<a href="/forum.html?topic=' + encodeURIComponent(tp) + '"' +
+            ' style="text-decoration:none; border:1px solid #e2e8f0; padding:2px 8px; border-radius:9999px; background:#f8fafc; color:#334155; font-size:.8rem;"' +
+            '>#' + escapeHtml(tp) + '</a>'
+          ).join('\n');
+          let html = '<h3 style="margin-bottom:.25rem;"><a href="' + link + '">' + escapeHtml(t.title) + '</a></h3>';
+          if (tags) html += '<div aria-label="topics" style="display:flex; flex-wrap:wrap; gap:.25rem; margin:.25rem 0 .5rem 0;">' + tags + '</div>';
+          html += '<p>' + escapeHtml(t.content) + '</p>' +
+                  '<p class="muted">' + new Date(t.createdAt).toLocaleString() + (by ? ' · by ' + escapeHtml(by) : '') + '</p>';
+          div.innerHTML = html;
+          list.appendChild(div);
+        });
+        totalPages = page.totalPages || 1;
+        document.getElementById('pager').textContent = 'Page ' + (pageNum+1) + ' of ' + totalPages;
         status.textContent = '';
-  } catch (e) {
+      } catch (e) {
         try { console.error('Failed to load threads', e); } catch {}
         document.getElementById('status').textContent = 'Error loading threads';
       }
     }
-    function escapeHtml(s){ return s?.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) || ''; }
     function initPaging(){
       document.getElementById('prev').onclick = ()=>{ if(pageNum>0){ pageNum--; window.axon?.set?.('forum_page_num', String(pageNum)); loadThreads(); } };
       document.getElementById('next').onclick = ()=>{ if(pageNum+1<totalPages){ pageNum++; window.axon?.set?.('forum_page_num', String(pageNum)); loadThreads(); } };
@@ -114,37 +138,68 @@
           loadThreads();
         }
       };
+      const apply = document.getElementById('applyTopic');
+      const clear = document.getElementById('clearTopic');
+      const input = document.getElementById('topicFilter');
+      const label = document.getElementById('activeTopicLabel');
+      function syncLabel(){ label.textContent = activeTopic ? 'Active filter: #' + activeTopic : ''; }
+      apply.onclick = ()=>{ activeTopic = (input.value||'').trim(); pageNum=0; window.axon?.set?.('forum_topic_filter', activeTopic); syncLabel(); loadThreads(); };
+      clear.onclick = ()=>{ activeTopic=''; input.value=''; pageNum=0; window.axon?.set?.('forum_topic_filter',''); syncLabel(); loadThreads(); };
+      syncLabel();
     }
     async function createThread(){
       const title = document.getElementById('title').value;
       const content = document.getElementById('content').value;
+      const topics = document.getElementById('topics').value;
       const anonymous = document.getElementById('anon').checked;
       const msg = document.getElementById('createMsg');
       msg.textContent='';
-      const r = await fetch('/forum/threads', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, content, anonymous}) });
-      if(r.status===201){ msg.textContent = 'Submitted for moderation. It will appear after approval.'; document.getElementById('title').value=''; document.getElementById('content').value=''; }
+      const r = await fetch('/forum/threads', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({title, content, anonymous, topics}) });
+      if(r.status===201){ msg.textContent = 'Submitted for moderation. It will appear after approval.'; document.getElementById('title').value=''; document.getElementById('content').value=''; document.getElementById('topics').value=''; }
       else if(r.status===401){ msg.textContent = 'Please sign in to post.'; }
       else if(r.status===403){ msg.textContent = 'You are not allowed to perform this action.'; }
       else { msg.textContent = 'Error submitting. Try again.'; }
     }
     document.getElementById('createBtn').addEventListener('click', createThread);
-    // Initialize auth/session, wire logout, and remember inputs
     (async ()=>{
       await (window.axon?.init?.() || Promise.resolve({authenticated:false}));
       try { document.getElementById('logoutBtn').onclick = ()=> window.axon?.logout?.(); } catch {}
       try { window.axon?.remember?.(document.getElementById('title'), 'forum_new_title'); } catch {}
       try { window.axon?.remember?.(document.getElementById('content'), 'forum_new_content'); } catch {}
+      try { window.axon?.remember?.(document.getElementById('topics'), 'forum_new_topics'); } catch {}
       try { document.getElementById('anon').addEventListener('change', ()=> window.axon?.set?.('forum_new_anon', document.getElementById('anon').checked ? '1':'0')); const sv = window.axon?.get?.('forum_new_anon'); if (sv!=null) document.getElementById('anon').checked = sv==='1'; } catch {}
-      // Restore paging size and page number from role-aware storage
       try {
         const savedSize = window.axon?.get?.('forum_page_size');
         if(savedSize){ size = parseInt(savedSize, 10) || size; }
-        const sel = document.getElementById('pageSize');
-        if(sel) sel.value = String(size);
+        const sel = document.getElementById('pageSize'); if(sel) sel.value = String(size);
         const savedPage = window.axon?.get?.('forum_page_num');
         if(savedPage){ pageNum = Math.max(parseInt(savedPage,10)||0, 0); }
-        const jp = document.getElementById('jumpPage');
-        if(jp) jp.value = String(Math.max(pageNum+1, 1));
+        const jp = document.getElementById('jumpPage'); if(jp) jp.value = String(Math.max(pageNum+1, 1));
+        const params = new URL(window.location.href).searchParams;
+        const urlTopic = params.get('topic');
+        const storedTopic = window.axon?.get?.('forum_topic_filter');
+        activeTopic = (urlTopic && urlTopic.trim()) ? urlTopic.trim() : (storedTopic || '');
+        const tf = document.getElementById('topicFilter'); if(tf) tf.value = activeTopic;
+        const label = document.getElementById('activeTopicLabel'); if(label) label.textContent = activeTopic ? 'Active filter: #' + activeTopic : '';
+      } catch {}
+      // Topic suggestions (autocomplete)
+      try {
+        const dl = document.getElementById('topicSuggestions');
+        async function refreshSuggestions(prefix){
+          const q = encodeURIComponent(prefix||'');
+          const r = await fetch('/forum/topics/suggest?q=' + q + '&limit=10');
+          if(!r.ok) return;
+          const arr = await r.json();
+          dl.innerHTML = '';
+          (arr||[]).forEach(s=>{ const o=document.createElement('option'); o.value = s; dl.appendChild(o); });
+        }
+        const topicsInput = document.getElementById('topics');
+        const filterInput = document.getElementById('topicFilter');
+        let last = '';
+        function onInput(e){ const v = String(e.target.value||''); const part = v.split(',').pop().trim(); if (part!==last){ last=part; refreshSuggestions(part); } }
+        topicsInput?.addEventListener('input', onInput);
+        filterInput?.addEventListener('input', e=> refreshSuggestions(e.target.value||''));
+        refreshSuggestions('');
       } catch {}
     })();
     initPaging();

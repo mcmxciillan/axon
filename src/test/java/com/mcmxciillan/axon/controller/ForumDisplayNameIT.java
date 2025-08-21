@@ -37,13 +37,13 @@ class ForumDisplayNameIT {
         json.setContentType(MediaType.APPLICATION_JSON);
 
         // Create two threads: one non-anon, one anon
-        var tPublicReq = new ForumController.CreateThreadRequest("Public Post", "content", false);
+        var tPublicReq = new ForumController.CreateThreadRequest("Public Post", "content", false, "");
         ResponseEntity<ForumThread> tPublicResp = user.postForEntity(url("/forum/threads"),
                 new HttpEntity<>(tPublicReq, json), ForumThread.class);
         assertThat(tPublicResp.getStatusCode().value()).isEqualTo(201);
         String tPublicId = tPublicResp.getBody().getId();
 
-        var tAnonReq = new ForumController.CreateThreadRequest("Anon Post", "content", true);
+        var tAnonReq = new ForumController.CreateThreadRequest("Anon Post", "content", true, "");
         ResponseEntity<ForumThread> tAnonResp = user.postForEntity(url("/forum/threads"),
                 new HttpEntity<>(tAnonReq, json), ForumThread.class);
         assertThat(tAnonResp.getStatusCode().value()).isEqualTo(201);

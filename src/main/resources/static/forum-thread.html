@@ -34,7 +34,12 @@
       const header = document.getElementById('thread');
       if(!t){ header.innerHTML = '<p class="muted">Thread not found or not approved yet.</p>'; return; }
   const by = t.anonymous ? 'Anonymous' : (t.authorDisplayName || '');
-  header.innerHTML = `<h1>${escapeHtml(t.title)}</h1><p>${escapeHtml(t.content)}</p><p class="muted">${new Date(t.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
+  const tags = (t.topics||[]).map(tp=>'<a href="/forum.html?topic=' + encodeURIComponent(tp) + '" class="muted" style="text-decoration:none; margin-right:.25rem;">#' + escapeHtml(tp) + '</a>').join(' ');
+  let html = `<h1>${escapeHtml(t.title)}</h1>`+
+             `<p>${escapeHtml(t.content)}</p>`+
+             `<p class="muted">${new Date(t.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
+  if(tags){ html += '<div class="muted" aria-label="topics" style="margin-top:.25rem;">' + tags + '</div>'; }
+  header.innerHTML = html;
       renderModeration('threadActions', '/forum/threads/'+encodeURIComponent(id));
     }
 
@@ -80,23 +85,64 @@
   updateNav();
     }
 
+    function showToast(msg){
+      let el = document.getElementById('toast');
+      if(!el){
+        el = document.createElement('div');
+        el.id = 'toast';
+        el.role = 'status';
+        el.setAttribute('aria-live','polite');
+        el.style.position='fixed';
+        el.style.bottom='1rem';
+        el.style.right='1rem';
+        el.style.background='#1f2937';
+        el.style.color='#fff';
+        el.style.padding='.5rem .75rem';
+        el.style.borderRadius='.375rem';
+        el.style.boxShadow='0 2px 10px rgba(0,0,0,.2)';
+        el.style.zIndex='50';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.opacity = '1';
+      el.style.transition = 'opacity 300ms';
+      setTimeout(()=>{ el.style.opacity='0'; }, 1800);
+    }
+
+    async function copyThreadLink(){
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        showToast('Link copied');
+      } catch (e) {
+        showToast('Copy failed');
+      }
+    }
+
     async function submitReply(){
       const id = getParam('id');
-      const content = document.getElementById('reply').value;
+      const content = document.getElementById('reply').value.trim();
       const anonymous = document.getElementById('anon').checked;
       const msg = document.getElementById('replyMsg');
+      const btn = document.getElementById('replySubmit');
       msg.textContent='';
+      if(!content){ msg.textContent = 'Reply cannot be empty.'; showToast('Reply cannot be empty'); return; }
+      if(btn){ btn.disabled = true; btn.classList.add('opacity-60'); }
       const r = await fetch(`/forum/threads/${encodeURIComponent(id)}/posts`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({content, anonymous}) });
-      if(r.status===201){ msg.textContent='Submitted for moderation.'; document.getElementById('reply').value=''; loadPosts(); }
-      else if(r.status===401){ msg.textContent='Please sign in to reply.'; }
-      else { msg.textContent='Error submitting reply.'; }
+      if(r.status===201){ msg.textContent='Submitted for moderation.'; showToast('Reply submitted'); document.getElementById('reply').value=''; loadPosts(); }
+      else if(r.status===401){ msg.textContent='Please sign in to reply.'; showToast('Please sign in'); }
+      else { msg.textContent='Error submitting reply.'; showToast('Failed to submit'); }
+      if(btn){ btn.disabled = false; btn.classList.remove('opacity-60'); }
     }
 
     function updateNav(){
       const prev = document.getElementById('prev');
       const next = document.getElementById('next');
+      const first = document.getElementById('first');
+      const newest = document.getElementById('newest');
       if(prev) prev.disabled = page<=0;
       if(next) next.disabled = (page+1)>=Math.max(totalPages,1);
+      if(first) first.disabled = page<=0;
+      if(newest) newest.disabled = (page+1)>=Math.max(totalPages,1);
       const jump = document.getElementById('jumpPage'); if(jump) jump.value = String(Math.max(page+1,1));
     }
 
@@ -104,6 +150,10 @@
       const id = getParam('id') || '';
       document.getElementById('prev').onclick = ()=>{ if(page>0){ page--; window.axon?.set?.('forum_thread_p_'+id, String(page)); loadPosts(); }};
       document.getElementById('next').onclick = ()=>{ if(page+1<totalPages){ page++; window.axon?.set?.('forum_thread_p_'+id, String(page)); loadPosts(); }};
+      const first = document.getElementById('first');
+      const newest = document.getElementById('newest');
+      if(first){ first.onclick = ()=>{ if(page>0){ page = 0; window.axon?.set?.('forum_thread_p_'+id, '0'); loadPosts(); } }}
+      if(newest){ newest.onclick = ()=>{ const last = Math.max(totalPages-1,0); if(page!==last){ page = last; window.axon?.set?.('forum_thread_p_'+id, String(page)); loadPosts(); } }}
       const sel = document.getElementById('pageSize');
       if(sel){ sel.addEventListener('change', ()=>{ size = parseInt(sel.value,10)||10; page=0; window.axon?.set?.('forum_thread_s_'+id, String(size)); window.axon?.set?.('forum_thread_p_'+id, '0'); loadPosts(); }); }
       const go = document.getElementById('jumpBtn');
@@ -116,16 +166,36 @@
       await loadThread();
       // restore saved paging per thread
       const id = getParam('id') || '';
+      let wantNewest = (window.location.hash === '#newest');
       try {
         const savedS = window.axon?.get?.('forum_thread_s_'+id); if(savedS){ size = parseInt(savedS,10)||size; }
         const sel = document.getElementById('pageSize'); if(sel) sel.value = String(size);
         const savedP = window.axon?.get?.('forum_thread_p_'+id); if(savedP){ page = Math.max(parseInt(savedP,10)||0, 0); }
       } catch {}
       await loadPosts();
+      if (wantNewest) {
+        const last = Math.max(totalPages-1, 0);
+        if (page !== last) { page = last; await loadPosts(); }
+      }
       initPaging();
       // Remember reply content for non-clinical users via axon storage
       try { window.axon?.remember?.(document.getElementById('reply'), 'forum_reply_'+(getParam('id')||'')); } catch {}
       try { document.getElementById('anon').addEventListener('change', ()=> window.axon?.set?.('forum_reply_anon_'+(getParam('id')||''), document.getElementById('anon').checked?'1':'0')); const sv = window.axon?.get?.('forum_reply_anon_'+(getParam('id')||'')); if (sv!=null) document.getElementById('anon').checked = sv==='1'; } catch {}
+      // Bookmark action
+      try {
+        const id = getParam('id');
+        const btn = document.getElementById('bmBtn');
+        if (btn) {
+          btn.addEventListener('click', async ()=>{
+            try {
+              const r = await fetch(`/forum/threads/${encodeURIComponent(id)}/bookmark`, { method:'POST' });
+              if (r.status === 201 || r.status === 200 || r.status === 204) { showToast('Bookmarked'); btn.textContent='Bookmarked'; btn.disabled=true; }
+              else if (r.status === 401) { showToast('Please sign in'); }
+              else { showToast('Bookmark failed'); }
+            } catch { showToast('Bookmark failed'); }
+          });
+        }
+      } catch {}
     });
   </script>
 </head>
@@ -133,7 +203,11 @@
   <div class="container">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
       <a href="/forum.html" class="muted">← Back to threads</a>
-      <button class="btn" onclick="window.axon?.logout?.()" style="background:#475569;">Logout</button>
+      <div class="actions">
+        <button class="btn" onclick="copyThreadLink()" style="background:#3b82f6;">Copy link</button>
+        <button id="bmBtn" class="btn" style="background:#10b981;">Bookmark</button>
+        <button class="btn" onclick="window.axon?.logout?.()" style="background:#475569;">Logout</button>
+      </div>
     </div>
     <div id="thread" class="card"></div>
     <div id="threadActions" class="actions"></div>
@@ -149,9 +223,11 @@
         </div>
       <div id="posts"></div>
         <div class="actions" style="gap:.5rem; align-items:center;">
+          <button id="first" class="btn" style="background:#475569;">First</button>
           <button id="prev" class="btn">Prev</button>
           <span id="pager" class="muted"></span>
           <button id="next" class="btn">Next</button>
+          <button id="newest" class="btn" style="background:#475569;">Newest</button>
           <label class="muted" for="jumpPage">Jump to</label>
           <input id="jumpPage" type="number" min="1" value="1" style="width:5rem;" />
           <button id="jumpBtn" class="btn">Go</button>
@@ -162,8 +238,8 @@
       <h2>Reply</h2>
       <textarea id="reply" rows="4" placeholder="Share thoughtfully; no PII."></textarea>
       <div><label><input type="checkbox" id="anon" checked> Reply anonymously</label></div>
-      <button class="btn" onclick="submitReply()">Submit</button>
-      <p id="replyMsg" class="muted"></p>
+  <button id="replySubmit" class="btn" onclick="submitReply()">Submit</button>
+  <output id="replyMsg" class="muted" aria-live="polite"></output>
     </div>
   </div>
 </body>

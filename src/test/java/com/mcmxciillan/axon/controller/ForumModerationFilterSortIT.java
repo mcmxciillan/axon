@@ -48,9 +48,9 @@ class ForumModerationFilterSortIT {
 
         // Create 3 pending threads, 1 by user and 2 by clinician, spaced to ensure
         // ordering
-        var tReq1 = new ForumController.CreateThreadRequest("A1", "Body A1", true);
-        var tReq2 = new ForumController.CreateThreadRequest("B2", "Body B2", true);
-        var tReq3 = new ForumController.CreateThreadRequest("C3", "Body C3", true);
+        var tReq1 = new ForumController.CreateThreadRequest("A1", "Body A1", true, "");
+        var tReq2 = new ForumController.CreateThreadRequest("B2", "Body B2", true, "");
+        var tReq3 = new ForumController.CreateThreadRequest("C3", "Body C3", true, "");
         ResponseEntity<ForumThread> t1 = user.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq1, json),
                 ForumThread.class);
         Thread.sleep(5);
@@ -119,8 +119,8 @@ class ForumModerationFilterSortIT {
         json.setContentType(MediaType.APPLICATION_JSON);
 
         // Create two threads to place replies under
-        var tReq1 = new ForumController.CreateThreadRequest("T-one", "Body 1", true);
-        var tReq2 = new ForumController.CreateThreadRequest("T-two", "Body 2", true);
+        var tReq1 = new ForumController.CreateThreadRequest("T-one", "Body 1", true, "");
+        var tReq2 = new ForumController.CreateThreadRequest("T-two", "Body 2", true, "");
         ResponseEntity<ForumThread> t1 = user.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq1, json),
                 ForumThread.class);
         ResponseEntity<ForumThread> t2 = clinician.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq2, json),

@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard • Axon</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Dashboard</h1>
+    <nav class="auth-nav">
+      <a href="/">Home</a>
+      <a href="/account.html">Account</a>
+      <a href="/forum.html">Forum</a>
+      <a href="/navigator.html">Navigator</a>
+      <a id="logoutLink" href="/logout">Logout</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card" style="max-width:1100px; margin:1rem auto;">
+      <div id="welcome" class="title">Welcome</div>
+      <div id="badges" style="margin-top:.25rem;"></div>
+      <div id="profileHints" class="muted" style="margin-top:.5rem;"></div>
+      <div style="margin-top:.75rem; display:flex; gap:.5rem; flex-wrap:wrap;">
+        <a class="btn" href="/forum.html">Open Forum</a>
+        <a class="btn" href="/navigator.html">Open Navigator</a>
+        <a class="btn" href="/account.html">Edit Profile</a>
+      </div>
+    </section>
+
+    <section class="grid-2" style="max-width:1100px;margin:1rem auto;">
+      <div class="card">
+        <div class="title">Forum</div>
+        <p class="muted">Ask questions, share insights, and support peers.</p>
+        <div class="actions">
+          <a class="btn" href="/forum.html">Open Forum</a>
+        </div>
+        <details style="margin-top:.75rem;">
+          <summary>Create a new thread</summary>
+          <form id="newThreadForm" style="margin-top:.5rem; display:flex; flex-direction:column; gap:.5rem;">
+            <label>Title
+              <input id="ntTitle" type="text" placeholder="Thread title" required />
+            </label>
+            <label>Content
+              <textarea id="ntContent" rows="3" placeholder="What would you like to share?" required></textarea>
+            </label>
+            <label>Topics (comma-separated)
+              <input id="ntTopics" type="text" placeholder="e.g., burnout, CBT" list="topicSuggestions" />
+              <datalist id="topicSuggestions"></datalist>
+            </label>
+            <label style="display:flex; align-items:center; gap:.5rem;"><input id="ntAnon" type="checkbox" /> Post anonymously</label>
+            <div class="actions"><button type="submit">Post</button></div>
+            <div id="ntMsg" class="muted"></div>
+          </form>
+        </details>
+        <div id="recentThreadsWrap" style="margin-top:.75rem;">
+          <div class="title">Recent Threads</div>
+          <ul id="recentThreads" style="list-style:none; padding-left:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
+        </div>
+        <div id="savedTopicsWrap" style="margin-top:.75rem;">
+          <div class="title">Saved Topics</div>
+          <div id="savedTopics" class="pill-row"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="title">Clinician tools</div>
+        <p id="clinInfo" class="muted">Verify your status to unlock moderation and Navigator submissions.</p>
+        <form id="clinForm" class="inline-form">
+          <label>State
+            <input type="text" id="clinState" maxlength="2" placeholder="NC" />
+          </label>
+          <label>License
+            <input type="text" id="clinLicense" placeholder="12345" />
+          </label>
+          <button id="clinApplyBtn" type="submit" class="secondary">Apply Clinician Role</button>
+        </form>
+        <small class="muted">We may ask for additional verification.</small>
+      </div>
+      <div class="card">
+        <div class="title">Navigator</div>
+        <p class="muted">Find and share insurance navigation insights.</p>
+        <div class="actions" style="gap:.5rem; flex-wrap:wrap;">
+          <a class="btn" href="/navigator.html">Public Navigator</a>
+          <a id="navMineBtn" class="btn hidden" href="/navigator-mine.html">My Submissions</a>
+          <a id="navModBtn" class="btn hidden" href="/navigator-moderation.html">Moderation</a>
+        </div>
+      </div>
+      <div class="card">
+        <div class="title">My activity</div>
+        <div class="muted" id="myStats" style="margin:.25rem 0;">Loading stats…</div>
+        <div class="actions" style="gap:.5rem; flex-wrap:wrap; align-items:center;">
+          <label class="muted">Type
+            <select id="myType">
+              <option value="threads" selected>Threads</option>
+              <option value="replies">Replies</option>
+            </select>
+          </label>
+          <label class="muted">Timeframe
+            <select id="myDays">
+              <option value="0" selected>All</option>
+              <option value="7">Last 7 days</option>
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+            </select>
+          </label>
+          <label class="muted">Sort
+            <select id="mySort">
+              <option value="newest" selected>Newest</option>
+              <option value="engaged">Most engaged</option>
+            </select>
+          </label>
+          <label class="muted">Status
+            <select id="myStatus">
+              <option value="approved" selected>Approved</option>
+              <option value="pending">Pending</option>
+            </select>
+          </label>
+          <div id="myTopicChips" class="pill-row"></div>
+        </div>
+        <div id="myListWrap" style="margin-top:.5rem;">
+          <ul id="myList" style="list-style:none; padding-left:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
+          <div class="actions" style="margin-top:.5rem;"><button id="myMore" type="button" class="secondary hidden">Load more</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="title">My bookmarks</div>
+        <div id="bmWrap" style="margin-top:.5rem;">
+          <ul id="bmList" style="list-style:none; padding-left:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
+          <div class="actions" style="margin-top:.5rem;"><button id="bmMore" type="button" class="secondary hidden">Load more</button></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/auth.js"></script>
+  <script>
+    function escapeHtml(s){
+      return String(s||'')
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#39;');
+    }
+    async function loadRecentThreads(){
+      try {
+        const r = await fetch('/forum/threads?page=0&size=5');
+        if (!r.ok) return;
+        const j = await r.json();
+        const list = Array.isArray(j.content) ? j.content : [];
+        const ul = document.getElementById('recentThreads');
+        ul.innerHTML='';
+        list.forEach(t => {
+          const li = document.createElement('li');
+          li.innerHTML = `<a href="/forum-thread.html?id=${encodeURIComponent(t.id)}"><strong>${t.title}</strong></a><div class="muted">by ${t.authorDisplayName} • ${new Date(t.createdAt).toLocaleString()}</div>`;
+          ul.appendChild(li);
+        });
+      } catch {}
+    }
+
+    function pill(text, href){
+      const a = document.createElement('a'); a.className = 'pill'; a.textContent = text; a.href = href; a.style.textDecoration='none'; return a;
+    }
+
+    function renderSavedTopics(){
+      try {
+        const wrap = document.getElementById('savedTopics');
+        wrap.innerHTML = '';
+        const raw = window.axon?.get?.('forum_saved_topics', '') || '';
+        const topics = String(raw).split(',').map(s=>s.trim()).filter(Boolean);
+        if (!topics.length){ document.getElementById('savedTopicsWrap').style.display='none'; return; }
+        document.getElementById('savedTopicsWrap').style.display='block';
+        topics.forEach(t => wrap.appendChild(pill('#'+t, `/forum.html?topic=${encodeURIComponent(t)}`)));
+      } catch {}
+    }
+
+    (async function(){
+      const ctx = await (window.axon?.init?.() || { authenticated:false, roles:[] });
+      if (!ctx.authenticated){ window.location.replace('/login.html'); return; }
+      try {
+        document.getElementById('logoutLink').addEventListener('click', (e)=>{ e.preventDefault(); window.axon?.logout?.(); });
+      } catch {}
+      // Greeting and badges
+      try {
+        const w = document.getElementById('welcome');
+        w.textContent = `Welcome, ${ctx.displayName || ctx.username || 'there'}`;
+        const b = document.getElementById('badges');
+        b.innerHTML = '';
+        const roleBadges = (Array.isArray(ctx.roles)?ctx.roles:[]).map(r => pill(r.replace('ROLE_',''), '#'));
+        roleBadges.forEach(rb => b.appendChild(rb));
+        const ver = pill((ctx.verified?'Verified':'Unverified'), '#'); ver.className += ctx.verified?'' : ' muted'; b.appendChild(ver);
+        const hints = [];
+        if (!ctx.verified) hints.push('Verify your email for full access.');
+        if (!ctx.isClinician) hints.push('Apply clinician role to unlock more tools.');
+        document.getElementById('profileHints').textContent = hints.join(' ');
+      } catch {}
+      loadRecentThreads();
+      renderSavedTopics();
+      // My activity with filters/sort/type
+      try {
+        const LS_KEY = 'dash_my_';
+        let page = 0; let type = window.axon?.get?.(LS_KEY+'type','threads')||'threads';
+        let days = parseInt(window.axon?.get?.(LS_KEY+'days','0')||'0',10)||0;
+        let sort = window.axon?.get?.(LS_KEY+'sort','newest')||'newest';
+  let topic = window.axon?.get?.(LS_KEY+'topic','')||'';
+  let status = window.axon?.get?.(LS_KEY+'status','approved')||'approved';
+        const myList = document.getElementById('myList');
+        const moreBtn = document.getElementById('myMore');
+        const typeSel = document.getElementById('myType');
+        const daySel = document.getElementById('myDays');
+        const sortSel = document.getElementById('mySort');
+  const chipsWrap = document.getElementById('myTopicChips');
+  const statusSel = document.getElementById('myStatus');
+
+    function remember(){ window.axon?.set?.(LS_KEY+'type', type); window.axon?.set?.(LS_KEY+'days', String(days)); window.axon?.set?.(LS_KEY+'sort', sort); window.axon?.set?.(LS_KEY+'topic', topic); window.axon?.set?.(LS_KEY+'status', status); window.axon?.set?.(LS_KEY+'page', String(page)); }
+        function restore(){
+          try {
+            type = window.axon?.get?.(LS_KEY+'type', type) || type;
+            days = parseInt(window.axon?.get?.(LS_KEY+'days', String(days))||String(days),10)||days;
+            sort = window.axon?.get?.(LS_KEY+'sort', sort) || sort;
+            topic = window.axon?.get?.(LS_KEY+'topic', topic) || topic;
+            page = parseInt(window.axon?.get?.(LS_KEY+'page','0')||'0',10)||0;
+      status = window.axon?.get?.(LS_KEY+'status', status) || status;
+      typeSel.value = type; daySel.value = String(days); sortSel.value = sort; statusSel.value = status;
+          } catch {}
+        }
+
+        function liThread(t){
+          const li = document.createElement('li');
+          const tags = (t.topics||[]).map(tp=>{
+            const a = document.createElement('a');
+            a.className='pill'; a.href='/forum.html?topic='+encodeURIComponent(tp); a.textContent='#'+tp;
+            return a.outerHTML;
+          }).join(' ');
+          let actions = '<span class="muted">'+new Date(t.createdAt).toLocaleString()+'</span> • <a href="/forum-thread.html?id='+encodeURIComponent(t.id)+'">View</a>';
+          if (status === 'pending') {
+            actions += ' • <a href="#" data-act="edit" data-id="'+t.id+'">Edit</a> • <a href="#" data-act="delete" data-id="'+t.id+'">Delete</a>';
+          }
+          const tagRow = tags ? ('<div class="pill-row">'+tags+'</div>') : '';
+          li.innerHTML = '<div><strong>'+escapeHtml(t.title)+'</strong></div><div class="muted">'+actions+'</div>'+tagRow;
+          return li;
+        }
+        function liPost(p){
+          const li = document.createElement('li');
+          const snippet = p.content.length>160?escapeHtml(p.content.slice(0,160))+'…':escapeHtml(p.content);
+          let actions = `<span class="muted">${new Date(p.createdAt).toLocaleString()}</span> • <a href="/forum-thread.html?id=${encodeURIComponent(p.threadId)}">View</a> • <a href="/forum-thread.html?id=${encodeURIComponent(p.threadId)}#newest">Go to newest</a>`;
+          if (status === 'pending') {
+            actions += ` • <a href="#" data-act="edit-post" data-id="${encodeURIComponent(p.id)}">Edit</a> • <a href="#" data-act="delete-post" data-id="${encodeURIComponent(p.id)}">Delete</a>`;
+          }
+          li.innerHTML = `<div>${snippet}</div><div class="muted">${actions}</div>`;
+          return li;
+        }
+        async function renderStats(){
+          try {
+            const r = await fetch('/forum/me/stats', { credentials:'include' }); if(!r.ok) return;
+            const s = await r.json();
+            const el = document.getElementById('myStats');
+            let streakText = '';
+            if (typeof s.currentStreakDays === 'number') {
+              const n = s.currentStreakDays;
+              streakText = ' • Streak: ' + n + ' day' + (n === 1 ? '' : 's');
+            }
+            el.textContent = `Threads: ${s.threadsApproved} approved, ${s.threadsPending} pending • Replies: ${s.postsApproved} approved, ${s.postsPending} pending${streakText}`;
+          } catch {}
+        }
+    async function renderChips(){
+          chipsWrap.innerHTML='';
+          try {
+      const r = await fetch('/forum/topics/suggest?limit=12');
+      if(!r.ok) return;
+      const arr = await r.json();
+            (arr||[]).forEach(tp=>{ const a=document.createElement('a'); a.href='#'; a.className='pill'; a.textContent='#'+tp; a.onclick=(e)=>{ e.preventDefault(); topic = tp; page=0; remember(); load(false); }; chipsWrap.appendChild(a); });
+          } catch {}
+        }
+        function buildMyRequest(){
+          const params = new URLSearchParams({ page:String(page), size:'5' });
+          if (status === 'approved') {
+            if (days>0) params.set('days', String(days));
+            if (type==='threads' && topic) params.set('topic', topic);
+            if (type==='threads' && sort && sort !== 'newest') params.set('sort', sort);
+            const url = type==='threads' ? '/forum/threads/mine' : '/forum/posts/mine';
+            return url + '?' + params.toString();
+          } else {
+            const url = type==='threads' ? '/forum/threads/mine/pending' : '/forum/posts/mine/pending';
+            return url + '?' + params.toString();
+          }
+        }
+        async function load(append){
+          moreBtn.classList.add('hidden');
+          const r = await fetch(buildMyRequest(), { credentials:'include' });
+          if (!r.ok) return;
+          const j = await r.json();
+          const list = Array.isArray(j?.content)?j.content:[];
+          if (!append) myList.innerHTML = '';
+          if (!append && list.length===0){ const li=document.createElement('li'); li.className='muted'; li.textContent = type==='threads'? 'No threads yet.' : 'No replies yet.'; myList.appendChild(li); }
+          else { list.forEach(item => myList.appendChild(type==='threads'? liThread(item): liPost(item))); }
+          if (j && j.last===false){ moreBtn.classList.remove('hidden'); moreBtn.disabled=false; }
+        }
+        function resetAndLoad(){ page = 0; remember(); load(false); }
+        restore(); await Promise.all([renderStats(), renderChips(), load(false)]);
+        moreBtn?.addEventListener('click', async ()=>{ moreBtn.disabled=true; page += 1; remember(); await load(true); });
+        typeSel.addEventListener('change', ()=>{ type = typeSel.value; resetAndLoad(); });
+        daySel.addEventListener('change', ()=>{ days = parseInt(daySel.value,10)||0; resetAndLoad(); });
+        sortSel.addEventListener('change', ()=>{ sort = sortSel.value; resetAndLoad(); });
+        statusSel.addEventListener('change', ()=>{ status = statusSel.value; resetAndLoad(); });
+
+        // Inline actions for pending edits/deletes
+        document.getElementById('myList').addEventListener('click', async (e)=>{
+          const link = e.target.closest('a[data-act]');
+          if(!link) return;
+          e.preventDefault();
+          const act = link.getAttribute('data-act');
+          const id = link.getAttribute('data-id');
+          try {
+            switch (act) {
+              case 'delete': {
+                if (!id || !confirm('Delete this thread?')) return;
+                const r = await fetch(`/forum/threads/${encodeURIComponent(id)}`, { method:'DELETE', credentials:'include' });
+                if (r.ok) resetAndLoad();
+                break;
+              }
+              case 'delete-post': {
+                if (!id || !confirm('Delete this reply?')) return;
+                const r = await fetch(`/forum/posts/${encodeURIComponent(id)}`, { method:'DELETE', credentials:'include' });
+                if (r.ok) resetAndLoad();
+                break;
+              }
+              case 'edit': {
+                if (!id) return;
+                const title = prompt('New title (leave blank to keep)');
+                const content = prompt('New content (leave blank to keep)');
+                const topics = prompt('New topics CSV (leave blank to keep)');
+                const body = { title, content, topics };
+                const r = await fetch(`/forum/threads/${encodeURIComponent(id)}`, { method:'PUT', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify(body) });
+                if (r.ok) resetAndLoad();
+                break;
+              }
+              case 'edit-post': {
+                if (!id) return;
+                const content = prompt('New content');
+                const body = { content };
+                const r = await fetch(`/forum/posts/${encodeURIComponent(id)}`, { method:'PUT', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify(body) });
+                if (r.ok) resetAndLoad();
+                break;
+              }
+              default: break;
+            }
+          } catch {}
+        });
+      } catch {}
+      // Clinician panel: if already a clinician, tweak text and disable form
+      try {
+        const isClin = Array.isArray(ctx.roles) && ctx.roles.some(r => String(r).includes('CLINICIAN'));
+        const info = document.getElementById('clinInfo');
+        const form = document.getElementById('clinForm');
+        const btn = document.getElementById('clinApplyBtn');
+        if (isClin){
+          info.textContent = 'You have clinician access.';
+          btn.disabled = true; btn.textContent = 'Clinician role active';
+          Array.from(form.querySelectorAll('input')).forEach(i => i.disabled = true);
+        }
+        form.addEventListener('submit', async (e)=>{
+          e.preventDefault();
+          const state = document.getElementById('clinState').value.trim();
+          const lic = document.getElementById('clinLicense').value.trim();
+          if (!/^[A-Za-z]{2}$/.test(state)) { alert('Enter 2-letter state'); return; }
+          if (!lic) { alert('Enter license'); return; }
+          btn.disabled = true; const prev = btn.textContent; btn.textContent = 'Applying…';
+          try {
+            const r = await fetch('/auth/roles/clinician/apply', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ stateOfLicensure: state, licenseNumber: lic }) });
+            if (!r.ok) throw new Error('apply failed');
+            info.textContent = 'Clinician role activated.';
+            btn.textContent = 'Clinician role active';
+          } catch { btn.disabled = false; btn.textContent = prev; alert('Unable to activate clinician role'); }
+        });
+      } catch {}
+      // Navigator visibility by role
+      try {
+        const isClin = Array.isArray(ctx.roles) && ctx.roles.some(r => String(r).includes('CLINICIAN'));
+        if (isClin){ document.getElementById('navMineBtn').classList.remove('hidden'); document.getElementById('navModBtn').classList.remove('hidden'); }
+      } catch {}
+      // Topic suggestions for new thread
+      try {
+        const dl = document.getElementById('topicSuggestions');
+        async function refresh(prefix){
+          const q = encodeURIComponent(prefix||'');
+          const r = await fetch('/forum/topics/suggest?q=' + q + '&limit=10', { credentials:'include' });
+          if (!r.ok) return;
+          const arr = await r.json(); dl.innerHTML='';
+          (arr||[]).forEach(s=>{ const o=document.createElement('option'); o.value=s; dl.appendChild(o); });
+        }
+        const input = document.getElementById('ntTopics');
+        let last='';
+        input?.addEventListener('input', (e)=>{ const v=String(e.target.value||''); const part=v.split(',').pop().trim(); if (part!==last){ last=part; refresh(part); } });
+        refresh('');
+      } catch {}
+      // New thread form
+      try {
+        const f = document.getElementById('newThreadForm');
+        const msg = document.getElementById('ntMsg');
+        f.addEventListener('submit', async (e)=>{
+          e.preventDefault(); msg.textContent='';
+          const title = document.getElementById('ntTitle').value.trim();
+          const content = document.getElementById('ntContent').value.trim();
+          const topics = document.getElementById('ntTopics').value.trim();
+          const anonymous = document.getElementById('ntAnon').checked;
+          if (!title || !content){ msg.textContent='Title and content required'; return; }
+          try {
+            const r = await fetch('/forum/threads', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ title, content, anonymous, topics }) });
+            if (r.status === 401){ msg.textContent = 'Please sign in.'; return; }
+            if (!r.ok){ msg.textContent = 'Failed to post thread'; return; }
+            const t = await r.json();
+            // Save topics to saved list
+            try { if (topics){ const raw = window.axon?.get?.('forum_saved_topics','')||''; const merged = Array.from(new Set((raw?raw.split(','):[]).concat(topics.split(',')).map(s=>s.trim()).filter(Boolean))).join(','); window.axon?.set?.('forum_saved_topics', merged); renderSavedTopics(); } } catch {}
+            window.location.assign(`/forum-thread.html?id=${encodeURIComponent(t.id)}`);
+          } catch { msg.textContent='Network error'; }
+        });
+      } catch {}
+
+      // My bookmarks
+      try {
+        const bmList = document.getElementById('bmList');
+        const bmMore = document.getElementById('bmMore');
+        let bmPage = parseInt(window.axon?.get?.('bm_page','0')||'0',10)||0;
+        const bmSize = 5;
+
+        function rememberBm(){ window.axon?.set?.('bm_page', String(bmPage)); }
+
+        async function loadBookmarks(append){
+          bmMore.classList.add('hidden');
+          const r = await fetch(`/forum/bookmarks?page=${bmPage}&size=${bmSize}`, { credentials:'include' });
+          if (!r.ok) return;
+          const j = await r.json();
+          if (!append) bmList.innerHTML='';
+          const items = Array.isArray(j?.content)?j.content:[];
+          if (!append && items.length===0){ const li=document.createElement('li'); li.className='muted'; li.textContent='No bookmarks yet.'; bmList.appendChild(li); }
+          for (const b of items){
+            let title = 'Thread'; let href = `/forum-thread.html?id=${encodeURIComponent(b.threadId)}`;
+            try { const t = await (await fetch(`/forum/threads/${encodeURIComponent(b.threadId)}`)).json(); if (t && t.title) title = t.title; } catch {}
+            const li = document.createElement('li');
+            const when = new Date(b.createdAt).toLocaleString();
+            li.innerHTML = `<a href="${href}"><strong>${escapeHtml(title)}</strong></a> <span class="muted">• saved ${when}</span> • <a href="#" data-act="unbm" data-thread="${encodeURIComponent(b.threadId)}">Remove</a>`;
+            bmList.appendChild(li);
+          }
+          if (j && j.last===false){ bmMore.classList.remove('hidden'); bmMore.disabled=false; }
+        }
+
+        await loadBookmarks(false);
+        bmMore?.addEventListener('click', async ()=>{ bmMore.disabled=true; bmPage += 1; rememberBm(); await loadBookmarks(true); });
+        bmList.addEventListener('click', async (e)=>{
+          const link = e.target.closest('a[data-act="unbm"]');
+          if(!link) return;
+          e.preventDefault();
+          const tid = link.getAttribute('data-thread'); if(!tid) return;
+          try { const r = await fetch(`/forum/threads/${encodeURIComponent(tid)}/bookmark`, { method:'DELETE', credentials:'include' }); if (r.ok) { bmPage = 0; rememberBm(); await loadBookmarks(false); } } catch {}
+        });
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

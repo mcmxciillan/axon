@@ -56,4 +56,9 @@ public class AuthController {
     public org.springframework.web.servlet.view.RedirectView accountPage() {
         return new org.springframework.web.servlet.view.RedirectView("/account.html");
     }
+
+    @GetMapping({ "/dashboard" })
+    public org.springframework.web.servlet.view.RedirectView dashboardPage() {
+        return new org.springframework.web.servlet.view.RedirectView("/dashboard.html");
+    }
 }

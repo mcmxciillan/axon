@@ -27,6 +27,8 @@ import java.io.IOException;
 @Profile("prod")
 @EnableMethodSecurity
 public class ProdSecurityConfig {
+    private static final String FORUM_THREADS_WILDCARD = "/forum/threads/*";
+    private static final String FORUM_POSTS_WILDCARD = "/forum/posts/*";
     private static final Logger log = LoggerFactory.getLogger(ProdSecurityConfig.class);
 
     @Value("${app.cors.allowed-origins:}")
@@ -40,22 +42,36 @@ public class ProdSecurityConfig {
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/register.html").permitAll()
+                        .requestMatchers("/", "/index.html", "/css/**", "/js/**", "/register.html", "/login.html",
+                                "/account.html")
+                        .permitAll()
+                        .requestMatchers("/dashboard.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/forum.html", "/forum-thread.html", "/forum-moderation.html",
                                 "/navigator.html", "/navigator-moderation.html", "/navigator-mine.html")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/providers/**").permitAll() // read-only public
                         .requestMatchers(HttpMethod.GET, "/profiles/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/forum/threads", "/forum/threads/*/posts", "/forum/threads/*")
+                        .requestMatchers(HttpMethod.GET, "/forum/threads", "/forum/threads/*/posts",
+                                FORUM_THREADS_WILDCARD,
+                                "/forum/topics/suggest")
                         .permitAll()
+            .requestMatchers(HttpMethod.GET, "/forum/threads/mine", "/forum/posts/mine", "/forum/me/stats",
+                "/forum/threads/mine/pending", "/forum/posts/mine/pending")
+                        .authenticated()
                         .requestMatchers(HttpMethod.GET, "/navigator", "/navigator/page").permitAll()
                         .requestMatchers(HttpMethod.POST, "/forum/threads", "/forum/threads/*/posts").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/forum/threads/*/bookmark").authenticated()
+                        .requestMatchers(HttpMethod.DELETE, "/forum/threads/*/bookmark").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/forum/bookmarks").authenticated()
+                        .requestMatchers(HttpMethod.PUT, FORUM_THREADS_WILDCARD, FORUM_POSTS_WILDCARD).authenticated()
+                        .requestMatchers(HttpMethod.DELETE, FORUM_THREADS_WILDCARD, FORUM_POSTS_WILDCARD)
+                        .authenticated()
                         .requestMatchers(HttpMethod.POST, "/forum/**").hasAnyRole("CLINICIAN", "MODERATOR")
                         .requestMatchers("/auth/register", "/auth/login", "/auth/logout", "/auth/verify").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(Customizer.withDefaults())
-                .formLogin(Customizer.withDefaults())
+                .formLogin(form -> form.loginPage("/login.html").permitAll())
                 .logout(Customizer.withDefaults())
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(apiAwareEntryPoint()));
         if (jwt != null) {

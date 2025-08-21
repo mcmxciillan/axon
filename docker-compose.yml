@@ -7,8 +7,6 @@ services:
       POSTGRES_DB: axon
       POSTGRES_USER: axon
       POSTGRES_PASSWORD: axon
-    ports:
-      - "5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U axon"]
       interval: 5s
@@ -16,5 +14,22 @@ services:
       retries: 20
     volumes:
       - pgdata:/var/lib/postgresql/data
+  app:
+    image: eclipse-temurin:24-jre
+    container_name: axon-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/axon
+      SPRING_DATASOURCE_USERNAME: axon
+      SPRING_DATASOURCE_PASSWORD: axon
+      JAVA_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - ./build/libs/axon-0.0.1-SNAPSHOT.jar:/app/axon.jar:ro
+    command: sh -c "java $JAVA_OPTS -jar /app/axon.jar"
+    ports:
+      - "8080:8080"
 volumes:
   pgdata:

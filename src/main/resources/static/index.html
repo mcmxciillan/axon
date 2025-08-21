@@ -24,7 +24,16 @@
     </nav>
   </header>
 
-  <main>
+  <section id="landing" class="card" style="max-width:48rem; margin:2rem auto; text-align:center;">
+    <h2 style="margin-bottom:.5rem;">Welcome to Axon</h2>
+    <p class="muted" style="margin-bottom:1rem;">Support your practice, reduce admin friction, and connect with peers.</p>
+    <div style="display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap;">
+      <a href="/login.html" class="btn" style="text-decoration:none;">Sign in</a>
+      <a href="/register.html" class="btn" style="background:#475569; text-decoration:none;">Register</a>
+    </div>
+  </section>
+
+  <main id="appMain" class="hidden">
     <section id="search">
       <form id="searchForm">
         <div class="row">
@@ -335,6 +344,13 @@
     // Initialize auth/session context and personalize UI
     (async function(){
       const ctx = await (window.axon?.init?.() || Promise.resolve({authenticated:false, roles:[]}));
+      // Toggle landing vs app main content
+      try {
+        const main = document.getElementById('appMain');
+        const landing = document.getElementById('landing');
+        if (ctx.authenticated) { main?.classList.remove('hidden'); landing?.classList.add('hidden'); }
+        else { main?.classList.add('hidden'); landing?.classList.remove('hidden'); }
+      } catch {}
       try {
         if (ctx.authenticated){ document.getElementById('navMine').classList.remove('hidden'); }
   if (ctx.authenticated){ document.getElementById('accountLink').classList.remove('hidden'); }

@@ -38,7 +38,7 @@ class ForumClinicianAllPostsIT {
         json.setContentType(MediaType.APPLICATION_JSON);
 
         // Create and approve thread
-        var req = new ForumController.CreateThreadRequest("Moderation view", "Body", true);
+        var req = new ForumController.CreateThreadRequest("Moderation view", "Body", true, "");
         ForumThread t = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, json), ForumThread.class)
                 .getBody();
         forumService.moderateThread(t.getId(), ForumThread.ModerationStatus.APPROVED);

@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +66,20 @@ public class RefreshTokenService {
                     rt.setRevoked(true);
                     repo.save(rt);
                 });
+    }
+
+    public List<RefreshToken> listForUser(String userEmail) {
+        return repo.findByUserEmailIgnoreCase(userEmail);
+    }
+
+    public boolean revokeById(UUID id, String userEmail) {
+        return repo.findById(id).map(rt -> {
+            if (!rt.getUserEmail().equalsIgnoreCase(userEmail))
+                return false;
+            rt.setRevoked(true);
+            repo.save(rt);
+            return true;
+        }).orElse(false);
     }
 
     public static String sha256(String input) {

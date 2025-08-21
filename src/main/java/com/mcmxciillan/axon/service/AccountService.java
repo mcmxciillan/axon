@@ -113,6 +113,30 @@ public class AccountService {
         return repo.save(u);
     }
 
+    public UserAccount applyClinicianRole(String email, String state, String license) {
+        if (email == null || email.isBlank())
+            throw new IllegalArgumentException("email required");
+        if (state == null || !state.matches("[A-Za-z]{2}"))
+            throw new IllegalArgumentException("invalid state");
+        if (license == null || license.isBlank())
+            throw new IllegalArgumentException("invalid license");
+        UserAccount u = repo.findByEmail(email.toLowerCase()).orElseThrow();
+        // Merge roles to include CLINICIAN
+        String rolesCsv = u.getRoles() == null ? "" : u.getRoles();
+        java.util.Set<String> roles = new java.util.LinkedHashSet<>();
+        for (String r : rolesCsv.split(",")) {
+            String t = r.trim();
+            if (!t.isEmpty())
+                roles.add(t.toUpperCase());
+        }
+        roles.add("USER");
+        roles.add("CLINICIAN");
+        u.setRoles(String.join(",", roles));
+        u.setStateOfLicensure(state.toUpperCase());
+        u.setLicenseNumber(license);
+        return repo.save(u);
+    }
+
     public boolean changePassword(String email, String currentRaw, String nextRaw) {
         if (email == null || email.isBlank())
             return false;

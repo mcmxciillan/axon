@@ -31,7 +31,7 @@ class ForumModerationSecurityIT {
 
     @Test
     void only_clinician_can_moderate() {
-        var req = new ForumController.CreateThreadRequest("Title", "Body", true);
+        var req = new ForumController.CreateThreadRequest("Title", "Body", true, "");
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
