@@ -178,9 +178,10 @@ Scope
 
 - Threads and replies with anonymous posting option.
 - Server-side PII stripping (emails, phone, URLs, simple name-like) for anonymous submissions.
-- Moderation workflow: threads/posts start as PENDING; visible publicly when APPROVED; REJECTED remain hidden.
-- Public read endpoints; authenticated create; clinician-only moderation.
-- Minimal static UI: `/forum.html` (list with pagination) and `/forum-thread.html?id=...` (detail, replies, pagination, reply form). Clinician-only approve/reject controls in UI.
+- Moderation policy: approve-by-default; any authenticated user can report content for review; clinicians/moderators review reports.
+- Public read endpoints (approved content only); authenticated create.
+- Minimal static UI: `/forum.html` (list with pagination) and `/forum-thread.html?id=...` (detail, replies, pagination, reply form). Kebab menus include “Report”; public approve/reject controls removed.
+- Performance/UX: bookmarks pagination, “Most engaged” sort, accurate streaks; DB indexes added.
 
 APIs
 
@@ -190,16 +191,17 @@ APIs
 - GET /forum/threads/{id}/posts/all (ROLE_CLINICIAN; all statuses, paginated)
 - POST /forum/threads (auth required)
 - POST /forum/threads/{id}/posts (auth required)
-- POST /forum/threads/{id}/approve|reject (ROLE_CLINICIAN)
-- POST /forum/posts/{id}/approve|reject (ROLE_CLINICIAN)
+- POST /forum/threads/{id}/report (auth required)
+- POST /forum/posts/{id}/report (auth required)
 
 Security
 
-- Dev/Test/Prod configs permit public reads and static forum pages; writes require auth; moderation requires ROLE_CLINICIAN.
+- Dev/Test/Prod configs permit public reads and static forum pages; writes require auth; report endpoints open to any authenticated user; moderation pages gated to clinicians/moderators.
 - Optional JWT auth supported via AXON_JWT cookie or Bearer; integration test added.
 
 Follow-ups
 
-- UI improvements: moderator queue, status badges, error toasts.
+- UI improvements: moderator review queue and reports dashboard, status badges, error toasts.
 - PII patterns: expand coverage (international numbers, handles) and add unit tests.
 - Roles: introduce dedicated MODERATOR role distinct from CLINICIAN.
+- AI assistant: expose session rename/delete in UI; optional streaming; audit of AI interactions.

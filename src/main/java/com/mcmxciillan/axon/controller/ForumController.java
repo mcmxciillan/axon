@@ -56,7 +56,8 @@ public class ForumController {
             String authorDisplayName) {
     }
 
-    public static record BookmarkDto(String id, String threadId, Instant createdAt) {}
+    public static record BookmarkDto(String id, String threadId, Instant createdAt) {
+    }
 
     private String displayNameFor(String username) {
         if (username == null || username.isBlank())
@@ -241,6 +242,23 @@ public class ForumController {
         return ResponseEntity.noContent().build();
     }
 
+    // Report content for review: move back to PENDING
+    public static record ReportRequest(String reason) {
+    }
+
+    @PostMapping("/threads/{id}/report")
+    public ResponseEntity<Void> reportThread(@PathVariable String id,
+            @RequestBody(required = false) ReportRequest req) {
+        forum.moderateThread(id, ForumThread.ModerationStatus.PENDING);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/posts/{id}/report")
+    public ResponseEntity<Void> reportPost(@PathVariable String id, @RequestBody(required = false) ReportRequest req) {
+        forum.moderatePost(id, ForumPost.ModerationStatus.PENDING);
+        return ResponseEntity.noContent().build();
+    }
+
     // Moderation endpoints (admin/clinician only for now)
     @PostMapping("/threads/{id}/approve")
     @PreAuthorize("hasAnyRole('CLINICIAN','MODERATOR')")
@@ -280,23 +298,23 @@ public class ForumController {
 
     // Bookmarks (authenticated)
     @PostMapping("/threads/{id}/bookmark")
-    public ResponseEntity<Void> bookmark(@PathVariable("id") String threadId, Authentication auth){
+    public ResponseEntity<Void> bookmark(@PathVariable("id") String threadId, Authentication auth) {
         forum.bookmarkThread(threadId, auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
 
     @DeleteMapping("/threads/{id}/bookmark")
-    public ResponseEntity<Void> unbookmark(@PathVariable("id") String threadId, Authentication auth){
+    public ResponseEntity<Void> unbookmark(@PathVariable("id") String threadId, Authentication auth) {
         forum.unbookmarkThread(threadId, auth.getName());
         return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/bookmarks")
-    public Page<BookmarkDto> myBookmarks(Authentication auth, Pageable pageable){
+    public Page<BookmarkDto> myBookmarks(Authentication auth, Pageable pageable) {
         Page<com.mcmxciillan.axon.model.ForumBookmark> page = forum.listMyBookmarks(auth.getName(), pageable);
         java.util.List<BookmarkDto> dto = page.getContent().stream()
-            .map(b -> new BookmarkDto(b.getId(), b.getThreadId(), b.getCreatedAt()))
-            .toList();
+                .map(b -> new BookmarkDto(b.getId(), b.getThreadId(), b.getCreatedAt()))
+                .toList();
         return new PageImpl<>(dto, page.getPageable(), page.getTotalElements());
     }
 }

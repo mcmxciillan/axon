@@ -34,7 +34,7 @@ class ForumModerationIT {
     }
 
     @Test
-    void approving_makes_thread_visible_publicly() {
+    void reporting_hides_thread_until_reapproved() {
         TestRestTemplate user = rest.withBasicAuth("clinician", "test-clin");
         var req = new ForumController.CreateThreadRequest("Peer support question", "Contact 919-555-1234", true, "");
         HttpHeaders headers = new HttpHeaders();
@@ -44,14 +44,23 @@ class ForumModerationIT {
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         ForumThread t = created.getBody();
         assertThat(t).isNotNull();
-        assertThat(t.getStatus()).isEqualTo(ForumThread.ModerationStatus.PENDING);
+        assertThat(t.getStatus()).isEqualTo(ForumThread.ModerationStatus.APPROVED);
 
-        // Approve via service (admin flow TBD)
-        forumService.moderateThread(t.getId(), ForumThread.ModerationStatus.APPROVED);
-
-        // Now publicly visible
+        // Publicly visible initially
         ResponseEntity<String> list = rest.getForEntity(url("/forum/threads"), String.class);
         assertThat(list.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(list.getBody()).contains(t.getId());
+
+        // Report the thread, which moves it to PENDING and hides from public
+        user.postForEntity(url("/forum/threads/" + t.getId() + "/report"), null, Void.class);
+
+        ResponseEntity<String> listAfterReport = rest.getForEntity(url("/forum/threads"), String.class);
+        assertThat(listAfterReport.getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(listAfterReport.getBody()).doesNotContain(t.getId());
+
+        // Re-approve via service; visible again
+        forumService.moderateThread(t.getId(), ForumThread.ModerationStatus.APPROVED);
+        ResponseEntity<String> listAfterApprove = rest.getForEntity(url("/forum/threads"), String.class);
+        assertThat(listAfterApprove.getBody()).contains(t.getId());
     }
 }

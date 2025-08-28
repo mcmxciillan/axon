@@ -16,6 +16,7 @@
     .actions { display:flex; gap:.5rem; flex-wrap: wrap; }
   </style>
   <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
   <script>
     function escapeHtml(s){ return s?.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[c])) || ''; }
     function getParam(name){ const u = new URL(window.location.href); return u.searchParams.get(name); }
@@ -46,13 +47,23 @@
     function renderModeration(containerId, base){
       const c = document.getElementById(containerId);
       c.innerHTML='';
-      const hasClin = (auth.roles||[]).some(r => r.endsWith('CLINICIAN'));
-      if(!hasClin) return;
-      const approveBtn = document.createElement('button'); approveBtn.className='btn'; approveBtn.textContent='Approve';
-      const rejectBtn = document.createElement('button'); rejectBtn.className='btn'; rejectBtn.style.background='#ef4444'; rejectBtn.textContent='Reject';
-      approveBtn.onclick = async ()=>{ await fetch(base+'/approve', {method:'POST'}); location.reload(); };
-      rejectBtn.onclick = async ()=>{ await fetch(base+'/reject', {method:'POST'}); location.reload(); };
-      c.appendChild(approveBtn); c.appendChild(rejectBtn);
+      // Kebab menu with Report action
+      const menu = document.createElement('div');
+      menu.style.position='relative';
+      const btn = document.createElement('button'); btn.className='btn'; btn.style.background='#475569'; btn.textContent='⋮';
+      const list = document.createElement('div');
+      list.style.position='absolute'; list.style.right='0'; list.style.top='110%'; list.style.background='#fff'; list.style.border='1px solid #e2e8f0'; list.style.borderRadius='.375rem'; list.style.minWidth='150px'; list.style.display='none';
+  const report = document.createElement('button');
+  report.className = 'btn';
+  report.style.background = '#ef4444';
+  report.style.width = '100%';
+  report.style.borderRadius = '0';
+  report.textContent = 'Report';
+      report.onclick = async ()=>{ try { await fetch(base+'/report', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({reason:'inappropriate'})}); showToast('Reported'); list.style.display='none'; } catch { showToast('Report failed'); } };
+      btn.onclick = ()=>{ list.style.display = list.style.display==='none' ? 'block' : 'none'; };
+      list.appendChild(report);
+      menu.appendChild(btn); menu.appendChild(list);
+      c.appendChild(menu);
     }
 
   async function loadPosts(){
@@ -69,14 +80,30 @@
           const div = document.createElement('div'); div.className='card';
           const by = p.anonymous ? 'Anonymous' : (p.authorDisplayName || '');
           div.innerHTML = `<p>${escapeHtml(p.content)}</p><p class="muted">${new Date(p.createdAt).toLocaleString()}${by ? ' · by '+escapeHtml(by) : ''}</p>`;
-          if((auth.roles||[]).some(r => r.endsWith('CLINICIAN'))){
-            const actions = document.createElement('div'); actions.className='actions';
-            const approve = document.createElement('button'); approve.className='btn'; approve.textContent='Approve';
-            const reject = document.createElement('button'); reject.className='btn'; reject.style.background='#ef4444'; reject.textContent='Reject';
-            approve.onclick = async ()=>{ await fetch(`/forum/posts/${encodeURIComponent(p.id)}/approve`, {method:'POST'}); loadPosts(); };
-            reject.onclick = async ()=>{ await fetch(`/forum/posts/${encodeURIComponent(p.id)}/reject`, {method:'POST'}); loadPosts(); };
-            actions.appendChild(approve); actions.appendChild(reject); div.appendChild(actions);
-          }
+          // Per-post kebab with Report
+          const kebab = document.createElement('div'); kebab.style.position='relative';
+          const kBtn = document.createElement('button');
+          kBtn.className = 'btn';
+          kBtn.style.background = '#475569';
+          kBtn.textContent = '⋮';
+          const kList = document.createElement('div');
+          kList.style.position = 'absolute';
+          kList.style.right = '0';
+          kList.style.top = '110%';
+          kList.style.background = '#fff';
+          kList.style.border = '1px solid #e2e8f0';
+          kList.style.borderRadius = '.375rem';
+          kList.style.minWidth = '150px';
+          kList.style.display = 'none';
+          const kReport = document.createElement('button');
+          kReport.className = 'btn';
+          kReport.style.background = '#ef4444';
+          kReport.style.width = '100%';
+          kReport.style.borderRadius = '0';
+          kReport.textContent = 'Report';
+          kReport.onclick = async ()=>{ try { await fetch(`/forum/posts/${encodeURIComponent(p.id)}/report`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({reason:'inappropriate'})}); showToast('Reported'); kList.style.display='none'; } catch { showToast('Report failed'); } };
+          kBtn.onclick = ()=>{ kList.style.display = kList.style.display==='none' ? 'block' : 'none'; };
+          kList.appendChild(kReport); kebab.appendChild(kBtn); kebab.appendChild(kList); div.appendChild(kebab);
           list.appendChild(div);
         });
       }
@@ -114,6 +141,7 @@
         await navigator.clipboard.writeText(window.location.href);
         showToast('Link copied');
       } catch (e) {
+        console.error('copy link failed', e);
         showToast('Copy failed');
       }
     }

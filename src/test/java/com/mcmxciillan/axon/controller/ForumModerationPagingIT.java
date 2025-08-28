@@ -35,13 +35,13 @@ class ForumModerationPagingIT {
     }
 
     @Test
-    void moderation_threads_and_posts_support_pagination() {
+    void moderation_threads_and_posts_support_pagination_with_reported_items() {
         // Create pending threads and posts as a clinician user
         TestRestTemplate clinician = rest.withBasicAuth("clinician", "test-clin");
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
-        // Create 2 pending threads
+        // Create 2 threads (approved by default)
         var tReq1 = new ForumController.CreateThreadRequest("T1", "Body one", true, "");
         var tReq2 = new ForumController.CreateThreadRequest("T2", "Body two", true, "");
         ResponseEntity<ForumThread> t1 = clinician.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq1, json),
@@ -51,7 +51,7 @@ class ForumModerationPagingIT {
         assertThat(t1.getStatusCode().value()).isEqualTo(201);
         assertThat(t2.getStatusCode().value()).isEqualTo(201);
 
-        // Create 2 pending posts across the threads
+        // Create 2 posts across the threads (approved by default)
         var pReq1 = new ForumController.ReplyRequest("Reply one", true);
         var pReq2 = new ForumController.ReplyRequest("Reply two", true);
         ResponseEntity<Map<String, Object>> p1 = clinician.exchange(
@@ -64,6 +64,14 @@ class ForumModerationPagingIT {
                 });
         assertThat(p1.getStatusCode().value()).isEqualTo(201);
         assertThat(p2.getStatusCode().value()).isEqualTo(201);
+
+        // Report both threads and posts to move them to PENDING (for moderation queues)
+        clinician.postForEntity(url("/forum/threads/" + t1.getBody().getId() + "/report"), null, Void.class);
+        clinician.postForEntity(url("/forum/threads/" + t2.getBody().getId() + "/report"), null, Void.class);
+        String p1Id = (String) p1.getBody().get("id");
+        String p2Id = (String) p2.getBody().get("id");
+        clinician.postForEntity(url("/forum/posts/" + p1Id + "/report"), null, Void.class);
+        clinician.postForEntity(url("/forum/posts/" + p2Id + "/report"), null, Void.class);
 
         // Fetch moderation threads paged (size=1) using clinician role
         ResponseEntity<Map<String, Object>> mt0 = clinician.exchange(

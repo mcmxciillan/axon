@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Clinician Assistant • Axon</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <style>
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: .75rem; }
+    .session-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+    .session-list li { border: 1px solid #e5e7eb; border-radius: .375rem; padding: .5rem; cursor: pointer; }
+    .session-list li.active { background: #eef2ff; border-color: #c7d2fe; }
+    .chat { display: grid; grid-template-rows: 1fr auto; height: calc(100vh - 180px); }
+    .messages { overflow-y: auto; border: 1px solid #e5e7eb; border-radius: .5rem; padding: .5rem; background: #fff; }
+    .msg { margin: .4rem 0; padding: .5rem .6rem; border-radius: .5rem; max-width: 80%; }
+    .msg.user { background: #ecfeff; border: 1px solid #a5f3fc; margin-left: auto; }
+    .msg.assistant { background: #f1f5f9; border: 1px solid #e2e8f0; }
+    .composer { display: flex; gap: .5rem; align-items: center; margin-top: .5rem; }
+    .composer textarea { flex: 1; min-height: 56px; resize: vertical; padding: .6rem .7rem; border: 1px solid #cbd5e1; border-radius: .375rem; }
+    .ctx { font-size: .9rem; color: #334155; background:#f8fafc; border:1px dashed #cbd5e1; padding:.5rem; border-radius:.5rem; margin-bottom:.5rem; }
+    @media (max-width: 900px){ .layout { grid-template-columns: 1fr; } .chat { height: auto; } }
+  </style>
+  <script>
+    function escapeHtml(s){
+      return String(s||'')
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#39;');
+    }
+  </script>
+  <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>Clinician Assistant</h1>
+    <nav class="auth-nav">
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/forum.html">Forum</a>
+      <a id="logoutLink" href="/logout">Logout</a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="card" style="height:fit-content;">
+      <div class="title">Sessions</div>
+      <div class="inline-form" style="margin-top:.5rem;">
+        <input id="newClientName" type="text" placeholder="Client name or alias" />
+        <button id="createBtn" type="button" class="secondary">New Session</button>
+      </div>
+      <ul id="sessionList" class="session-list" style="margin-top:.5rem;"></ul>
+    </section>
+    <section class="card chat">
+      <div>
+        <div id="contextWrap" class="ctx hidden"></div>
+        <div id="messages" class="messages"></div>
+      </div>
+      <div class="composer">
+        <label class="muted">Notes
+          <select id="noteType">
+            <option value="">None</option>
+            <option value="SOAP">SOAP</option>
+            <option value="DAP">DAP</option>
+            <option value="BIRP">BIRP</option>
+            <option value="GIRP">GIRP</option>
+            <option value="PROGRESS">Progress</option>
+          </select>
+        </label>
+        <textarea id="input" placeholder="Ask a question or draft notes…"></textarea>
+        <button id="sendBtn" type="button">Send</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = { sessionId: null, loading: false };
+    function toast(msg){ try { alert(msg); } catch {} }
+    function renderSessions(list){
+      const ul = document.getElementById('sessionList');
+      ul.innerHTML='';
+      (list||[]).forEach(s => {
+        const li = document.createElement('li');
+        li.dataset.id = s.id;
+        li.innerHTML = `<div><strong>${escapeHtml(s.clientName||'Client')}</strong></div><div class="muted">${new Date(s.updatedAt).toLocaleString()} • ${s.messageCount||0} msgs</div>`;
+        if (s.id === state.sessionId) li.classList.add('active');
+        li.addEventListener('click', ()=> loadSession(s.id));
+        ul.appendChild(li);
+      });
+    }
+    function renderContext(ctx){
+      const wrap = document.getElementById('contextWrap');
+      if (!ctx) { wrap.classList.add('hidden'); wrap.innerHTML=''; return; }
+      const parts = [];
+      if (ctx.generalSummary) parts.push(`<div><strong>General Summary</strong><br>${escapeHtml(ctx.generalSummary)}</div>`);
+      if (Array.isArray(ctx.potentialSymptoms) && ctx.potentialSymptoms.length) {
+        const items = ctx.potentialSymptoms.map(function(s){ return '<li>'+escapeHtml(s)+'</li>'; }).join('');
+        parts.push('<div><strong>Potential Symptoms</strong><br><ul>'+items+'</ul></div>');
+      }
+      if (Array.isArray(ctx.potentialNextSteps) && ctx.potentialNextSteps.length) {
+        const items2 = ctx.potentialNextSteps.map(function(s){ return '<li>'+escapeHtml(s)+'</li>'; }).join('');
+        parts.push('<div><strong>Next Steps</strong><br><ul>'+items2+'</ul></div>');
+      }
+      if (!parts.length) { wrap.classList.add('hidden'); wrap.innerHTML=''; return; }
+      wrap.classList.remove('hidden');
+      wrap.innerHTML = parts.join('<hr style="border:none;border-top:1px dashed #cbd5e1; margin:.4rem 0;"/>');
+    }
+    function renderMessages(msgs){
+      const box = document.getElementById('messages');
+      box.innerHTML='';
+      (msgs||[]).forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'msg ' + (m.role === 'assistant' ? 'assistant' : 'user');
+        div.innerHTML = `<div>${escapeHtml(m.content)}</div>`;
+        box.appendChild(div);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+    async function listSessions(){
+      const r = await fetch('/ai/sessions', { credentials:'include' });
+      if (!r.ok) return;
+      const j = await r.json();
+      renderSessions(j);
+      const url = new URL(window.location.href);
+      const qId = url.searchParams.get('sessionId');
+      if (qId && (j || []).some(s => s.id === qId)) {
+        state.sessionId = qId; await loadSession(state.sessionId);
+      } else if (!state.sessionId && j && j.length) {
+        state.sessionId = j[0].id; await loadSession(state.sessionId);
+      }
+    }
+    async function createSession(){
+      const name = document.getElementById('newClientName').value.trim();
+      if (!name) { toast('Enter a client name or alias'); return; }
+      const r = await fetch('/ai/sessions', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ clientName: name }) });
+      if (!r.ok) { toast('Unable to create session'); return; }
+      document.getElementById('newClientName').value = '';
+      await listSessions();
+    }
+    async function loadSession(id){
+      state.sessionId = id;
+      const r = await fetch(`/ai/sessions/${encodeURIComponent(id)}`, { credentials:'include' });
+      if (!r.ok) { toast('Unable to load session'); return; }
+      const s = await r.json();
+      renderSessions(await (await fetch('/ai/sessions', { credentials:'include' })).json());
+      renderContext(s.context);
+      renderMessages(s.messages);
+    }
+    async function send(){
+      if (!state.sessionId) { toast('Create or select a session first'); return; }
+      const ta = document.getElementById('input');
+      const content = ta.value.trim();
+      const noteType = document.getElementById('noteType').value;
+      if (!content) return;
+      ta.value = '';
+      // Optimistic render
+      const box = document.getElementById('messages');
+      const userDiv = document.createElement('div'); userDiv.className='msg user'; userDiv.textContent = content; box.appendChild(userDiv); box.scrollTop = box.scrollHeight;
+      const placeholder = document.createElement('div'); placeholder.className='msg assistant'; placeholder.textContent = 'Thinking…'; box.appendChild(placeholder); box.scrollTop = box.scrollHeight;
+      try {
+        const r = await fetch(`/ai/sessions/${encodeURIComponent(state.sessionId)}/message`, { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ content, noteType }) });
+        if (!r.ok) { placeholder.textContent = 'Error: failed to get response'; return; }
+        const j = await r.json();
+        placeholder.textContent = j.assistant || '(no response)';
+      } catch { placeholder.textContent = 'Network error'; }
+    }
+
+    (async function(){
+      const ctx = await (window.axon?.init?.() || { authenticated:false, roles:[] });
+      if (!ctx.authenticated){ window.location.replace('/login.html'); return; }
+      try { document.getElementById('logoutLink').addEventListener('click', (e)=>{ e.preventDefault(); window.axon?.logout?.(); }); } catch {}
+      const isClin = Array.isArray(ctx.roles) && ctx.roles.some(r => String(r).includes('CLINICIAN') || String(r).includes('MODERATOR'));
+      if (!isClin){ toast('Clinician access required'); window.location.replace('/dashboard.html'); return; }
+      document.getElementById('createBtn').addEventListener('click', createSession);
+      document.getElementById('sendBtn').addEventListener('click', send);
+      document.getElementById('input').addEventListener('keydown', (e)=>{ if (e.key==='Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); send(); } });
+      await listSessions();
+    })();
+  </script>
+</body>
+</html>

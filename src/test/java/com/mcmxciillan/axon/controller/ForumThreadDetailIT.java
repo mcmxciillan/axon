@@ -35,30 +35,22 @@ class ForumThreadDetailIT {
     }
 
     @Test
-    void thread_detail_only_visible_when_approved_and_posts_paginated() {
+    void thread_detail_visible_immediately_and_posts_paginated_with_reporting_flow() {
         TestRestTemplate user = rest.withBasicAuth("user", "test-user");
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
-        // Create thread (pending)
+        // Create thread (approved by default)
         var req = new ForumController.CreateThreadRequest("Title detail", "Body", true, "");
         ForumThread t = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, json), ForumThread.class)
                 .getBody();
         assertThat(t).isNotNull();
-
-        // Detail should be 404 until approved
-        ResponseEntity<ForumThread> notFound = rest.getForEntity(url("/forum/threads/" + t.getId()), ForumThread.class);
-        assertThat(notFound.getStatusCode().value()).isEqualTo(404);
-
-        // Approve thread
-        forumService.moderateThread(t.getId(), ForumThread.ModerationStatus.APPROVED);
-
-        // Now visible
+        // Detail should be visible immediately
         ResponseEntity<ForumThread> ok = rest.getForEntity(url("/forum/threads/" + t.getId()), ForumThread.class);
         assertThat(ok.getStatusCode().is2xxSuccessful()).isTrue();
         assertThat(ok.getBody()).isNotNull();
 
-        // Add two replies (pending)
+        // Add two replies (approved by default)
         ForumPost p1 = user
                 .postForEntity(url("/forum/threads/" + t.getId() + "/posts"),
                         new HttpEntity<>(new ForumController.ReplyRequest("Reply one", true), json), ForumPost.class)
@@ -70,8 +62,8 @@ class ForumThreadDetailIT {
         assertThat(p1).isNotNull();
         assertThat(p2).isNotNull();
 
-        // Approve only one reply; list should show only approved
-        forumService.moderatePost(p1.getId(), ForumPost.ModerationStatus.APPROVED);
+        // Report second reply; list should show only the first (approved) reply
+        rest.postForEntity(url("/forum/posts/" + p2.getId() + "/report"), null, Void.class);
 
         ResponseEntity<String> postsPage = rest
                 .getForEntity(url("/forum/threads/" + t.getId() + "/posts?size=1&page=0"), String.class);

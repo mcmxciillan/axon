@@ -89,3 +89,15 @@ This roadmap lists prioritized epics with Gherkin-style user stories and testabl
 2. Clinician Profiles CRUD
 3. Specialty Filters + UX polish
 4. Observability + Production security configs
+5. Peer Support & Resilience Hub (approve-by-default + report)
+6. Clinician AI Assistant v1
+
+## Delivered (current iteration)
+
+- Forum: approve-by-default policy, report endpoints (POST /forum/threads/{id}/report, POST /forum/posts/{id}/report), public reads of approved content only, bookmarks pagination, “Most engaged” sort, accurate streaks; DB indexes; security updated; tests updated.
+- AI Assistant v1: /ai/sessions list/create/get/send + rename/delete; 404 mapping for missing sessions; per-user JSON store with pinned summarization and auto trim; gated to CLINICIAN/MODERATOR; static clinician-assistant UI and dashboard card; tests green (AI disabled in tests).
+
+## Next up
+
+- Forum: moderator review queue UI + reports dashboard; expand PII stripping patterns + tests.
+- AI assistant: add rename/delete actions in UI; consider streaming responses and audit trail.

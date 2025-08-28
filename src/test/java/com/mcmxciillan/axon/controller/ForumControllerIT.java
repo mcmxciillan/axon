@@ -30,7 +30,7 @@ class ForumControllerIT {
     }
 
     @Test
-    void create_anonymous_thread_strips_pii_and_is_pending_until_approved() {
+    void create_anonymous_thread_strips_pii_and_is_immediately_visible() {
         TestRestTemplate user = rest.withBasicAuth("user", "test-user");
         var req = new ForumController.CreateThreadRequest("Help with insurance claim",
                 "Email me at john.doe@example.com or call 919-555-1234", true, "");
@@ -43,11 +43,11 @@ class ForumControllerIT {
         assertThat(t).isNotNull();
         assertThat(t.getContent()).doesNotContain("john.doe@example.com");
         assertThat(t.getContent()).doesNotContain("919-555-1234");
-        assertThat(t.getStatus()).isEqualTo(ForumThread.ModerationStatus.PENDING);
+        assertThat(t.getStatus()).isEqualTo(ForumThread.ModerationStatus.APPROVED);
 
-        // Public listing should not include it yet
+        // Public listing should include it immediately
         ResponseEntity<String> list = rest.getForEntity(url("/forum/threads"), String.class);
         assertThat(list.getStatusCode().is2xxSuccessful()).isTrue();
-        assertThat(list.getBody()).doesNotContain(t.getId());
+        assertThat(list.getBody()).contains(t.getId());
     }
 }

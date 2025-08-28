@@ -33,7 +33,8 @@ public class SecurityConfig {
                                                                                            // exposure in prod
                         .requestMatchers("/actuator/prometheus").permitAll() // dev/test only
                         .requestMatchers("/forum.html", "/forum-thread.html", "/forum-moderation.html",
-                                "/navigator.html", "/navigator-moderation.html", "/navigator-mine.html")
+                                "/navigator.html", "/navigator-moderation.html", "/navigator-mine.html",
+                                "/clinician-assistant.html")
                         .permitAll()
                         .requestMatchers("/providers/**").permitAll() // dev-only, tighten later
                         .requestMatchers(HttpMethod.GET, "/forum/threads", "/forum/threads/*/posts",
@@ -45,6 +46,10 @@ public class SecurityConfig {
                         .authenticated()
                         .requestMatchers(HttpMethod.GET, "/navigator", "/navigator/page").permitAll()
                         .requestMatchers(HttpMethod.POST, "/forum/threads", "/forum/threads/*/posts").authenticated()
+                        // Reporting inappropriate content is allowed for any authenticated user
+                        .requestMatchers(HttpMethod.POST, "/forum/threads/*/report", "/forum/posts/*/report")
+                        .authenticated()
+                        .requestMatchers("/ai/**").hasAnyRole("CLINICIAN", "MODERATOR")
                         .requestMatchers(HttpMethod.POST, "/forum/threads/*/bookmark").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/forum/threads/*/bookmark").authenticated()
                         .requestMatchers(HttpMethod.GET, "/forum/bookmarks").authenticated()

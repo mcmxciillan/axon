@@ -15,6 +15,9 @@
   </style>
 </head>
 <body>
+  <header class="app-header">
+    <h1>Peer Support Forum</h1>
+  </header>
   <div class="container">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:.75rem; flex-wrap:wrap;">
       <h1>Peer Support Forum</h1>
@@ -41,7 +44,7 @@
         <label><input type="checkbox" id="anon" checked /> Post anonymously</label>
       </div>
       <button class="btn" id="createBtn">Create</button>
-      <p class="muted">Anonymous posts are reviewed before appearing publicly. PII (emails, phone, URLs, names) is stripped server-side.</p>
+  <p class="muted">Posts appear immediately. PII (emails, phone, URLs, names) is stripped server-side. You can report content for review.</p>
       <p id="createMsg"></p>
     </div>
 
@@ -76,6 +79,7 @@
   </div>
 
   <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
   <script>
     let pageNum = 0, size = 10, totalPages = 1, activeTopic = '';
     async function fetchJson(url){
@@ -94,7 +98,7 @@
         list.innerHTML='';
         const items = page.content || [];
         if(items.length===0){ list.innerHTML = '<p class="muted">No threads yet. Create the first!</p>'; return; }
-        items.forEach(t => {
+  items.forEach(t => {
           const div = document.createElement('div');
           div.className='card';
           const link = '/forum-thread.html?id=' + encodeURIComponent(t.id);
@@ -109,6 +113,14 @@
           html += '<p>' + escapeHtml(t.content) + '</p>' +
                   '<p class="muted">' + new Date(t.createdAt).toLocaleString() + (by ? ' · by ' + escapeHtml(by) : '') + '</p>';
           div.innerHTML = html;
+          // Kebab menu with Report on thread
+          const kebab = document.createElement('div'); kebab.style.position='relative'; kebab.style.float='right';
+          const kBtn = document.createElement('button'); kBtn.className='btn'; kBtn.style.background='#475569'; kBtn.textContent='⋮';
+          const kList = document.createElement('div'); kList.style.position='absolute'; kList.style.right='0'; kList.style.top='110%'; kList.style.background='#fff'; kList.style.border='1px solid #e2e8f0'; kList.style.borderRadius='.375rem'; kList.style.minWidth='150px'; kList.style.display='none';
+          const kReport = document.createElement('button'); kReport.className='btn'; kReport.style.background='#ef4444'; kReport.style.width='100%'; kReport.style.borderRadius='0'; kReport.textContent='Report';
+          kReport.onclick = async ()=>{ try { await fetch(`/forum/threads/${encodeURIComponent(t.id)}/report`, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({reason:'inappropriate'})}); kList.style.display='none'; alert('Reported'); } catch { alert('Report failed'); } };
+          kBtn.onclick = ()=>{ kList.style.display = kList.style.display==='none' ? 'block' : 'none'; };
+          kList.appendChild(kReport); kebab.appendChild(kBtn); kebab.appendChild(kList); div.appendChild(kebab);
           list.appendChild(div);
         });
         totalPages = page.totalPages || 1;

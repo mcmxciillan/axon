@@ -32,22 +32,24 @@ class ForumClinicianAllPostsIT {
     }
 
     @Test
-    void clinician_can_view_all_posts_including_pending() {
+    void clinician_can_view_all_posts_including_pending_after_report() {
         TestRestTemplate user = rest.withBasicAuth("user", "test-user");
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
-        // Create and approve thread
+        // Create thread (approved by default)
         var req = new ForumController.CreateThreadRequest("Moderation view", "Body", true, "");
         ForumThread t = user.postForEntity(url("/forum/threads"), new HttpEntity<>(req, json), ForumThread.class)
                 .getBody();
-        forumService.moderateThread(t.getId(), ForumThread.ModerationStatus.APPROVED);
 
-        // Create two replies (pending)
+        // Create a reply (approved by default)
         ForumPost p1 = user.postForEntity(url("/forum/threads/" + t.getId() + "/posts"),
                 new HttpEntity<>(new ForumController.ReplyRequest("A pending reply", true), json), ForumPost.class)
                 .getBody();
         assertThat(p1).isNotNull();
+
+        // Report the reply -> becomes pending
+        user.postForEntity(url("/forum/posts/" + p1.getId() + "/report"), null, Void.class);
 
         // Public endpoint should not show pending
         String publicList = rest.getForObject(url("/forum/threads/" + t.getId() + "/posts"), String.class);

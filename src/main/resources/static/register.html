@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Create Account</title>
+  <title>Create Account • Axon</title>
   <link rel="stylesheet" href="/css/styles.css" />
+  <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
 </head>
 <body>
   <header class="app-header">
     <h1>Create your account</h1>
-    <nav class="auth-nav">
-      <a href="/">Home</a>
-    </nav>
   </header>
 
   <main>
@@ -52,7 +51,7 @@
         <div class="row actions">
           <button type="submit">Create Account</button>
         </div>
-  <small class="hint" id="policyHint">Accounts start with role USER. Clinician features require additional verification. Password must be at least 8 characters.</small>
+        <small class="hint" id="policyHint">Accounts start with role USER. Clinician features require additional verification. Password must be at least 8 characters.</small>
       </form>
       <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
     </section>
@@ -62,6 +61,7 @@
     (function(){
       const form = document.getElementById('regForm');
       const toastContainer = document.getElementById('toastContainer');
+
       function toast(msg, type='info'){
         const div = document.createElement('div');
         let cls = 'toast';
@@ -73,50 +73,88 @@
         toastContainer.appendChild(div);
         setTimeout(() => div.remove(), 3500);
       }
-      const policy = {
-        min: 8,
-        regex: '' // optional; when set on server, this hint can be updated to match
-      };
+
+      const policy = { min: 8, regex: '' };
       function meetsPolicy(p){
         if (!p || p.length < policy.min) return false;
         if (policy.regex && !(new RegExp(policy.regex)).test(p)) return false;
         return true;
       }
+
+      function getFormData(){
+        const d = {
+          firstName: document.getElementById('firstName').value.trim(),
+          lastName: document.getElementById('lastName').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          password: document.getElementById('password').value,
+          confirmPassword: document.getElementById('confirmPassword').value,
+          clinState: (document.getElementById('clinState').value||'').trim(),
+          clinLicense: (document.getElementById('clinLicense').value||'').trim()
+        };
+        d.name = `${d.firstName} ${d.lastName}`.trim();
+        return d;
+      }
+
+      function validateInput(d){
+        if (!d.firstName || !d.lastName || !d.email || !d.password || !d.confirmPassword) return 'Fill in all fields';
+        if (d.password !== d.confirmPassword) return 'Passwords do not match';
+        if (!meetsPolicy(d.password)) return `Password must be at least ${policy.min} chars` + (policy.regex? ' and meet complexity':'');
+        return '';
+      }
+
+      async function registerAccount(d){
+        return fetch('/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ firstName: d.firstName, lastName: d.lastName, name: d.name, email: d.email, password: d.password })
+        });
+      }
+
+      async function tryAutoLogin(email, password){
+        try {
+          const lr = await fetch('/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ email, password }) });
+          return lr.ok;
+        } catch (e) {
+          console.error('auto-login failed', e);
+          return false;
+        }
+      }
+
+      async function applyClinicianIfProvided(state, license){
+        if (/^[A-Za-z]{2}$/.test(state) && license){
+          try {
+            await fetch('/auth/roles/clinician/apply', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ stateOfLicensure: state, licenseNumber: license }) });
+          } catch (e) { console.error('apply clinician failed', e); }
+        }
+      }
+
+      function redirect(url, delayMs){ setTimeout(()=> location.href=url, delayMs); }
+
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const firstName = document.getElementById('firstName').value.trim();
-        const lastName = document.getElementById('lastName').value.trim();
-  const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value;
-  const confirmPassword = document.getElementById('confirmPassword').value;
-  if (!firstName || !lastName || !email || !password || !confirmPassword){ toast('Fill in all fields', 'warn'); return; }
-  if (password !== confirmPassword){ toast('Passwords do not match', 'warn'); return; }
-  if (!meetsPolicy(password)){ toast(`Password must be at least ${policy.min} chars` + (policy.regex? ' and meet complexity':''), 'warn'); return; }
-        const name = `${firstName} ${lastName}`.trim();
+        const d = getFormData();
+        const err = validateInput(d);
+        if (err){ toast(err, 'warn'); return; }
         try {
-          const r = await fetch('/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ firstName, lastName, name, email, password }) });
+          const r = await registerAccount(d);
           if (r.status === 201){
-            // Auto-login right after registration
-            try {
-              const lr = await fetch('/auth/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ email, password }) });
-              if (lr.ok){
-                // If clinician details provided, apply role
-                const st = (document.getElementById('clinState').value||'').trim();
-                const lic = (document.getElementById('clinLicense').value||'').trim();
-                if (/^[A-Za-z]{2}$/.test(st) && lic){
-                  try { await fetch('/auth/roles/clinician/apply', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ stateOfLicensure: st, licenseNumber: lic }) }); } catch {}
-                }
-                toast('Account created. You are now signed in.', 'info');
-                setTimeout(()=> location.href='/dashboard.html', 600);
-                return;
-              }
-            } catch {}
+            const loggedIn = await tryAutoLogin(d.email, d.password);
+            if (loggedIn){
+              await applyClinicianIfProvided(d.clinState, d.clinLicense);
+              toast('Account created. You are now signed in.', 'info');
+              redirect('/dashboard.html', 600);
+              return;
+            }
             toast('Account created. You can now login. Remember to verify your account if prompted.', 'info');
-            setTimeout(()=> location.href='/login.html', 1200);
+            redirect('/login.html', 1200);
+            return;
           }
-          else if (r.status === 409){ toast('Email already in use', 'warn'); }
-          else { const t = await r.text(); toast(`Failed: ${t || r.status}`, 'error'); }
-        } catch(err){ console.error(err); toast('Network error', 'error'); }
+          if (r.status === 409){ toast('Email already in use', 'warn'); return; }
+          const t = await r.text(); toast(`Failed: ${t || r.status}`, 'error');
+        } catch (err) {
+          console.error(err);
+          toast('Network error', 'error');
+        }
       });
     })();
   </script>

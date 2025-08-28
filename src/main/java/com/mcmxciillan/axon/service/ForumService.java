@@ -232,7 +232,7 @@ public class ForumService {
         String clean = PiiStripper.strip(content);
         String topics = normalizeTopics(topicsCsv);
         ForumThread t = new ForumThread(UUID.randomUUID().toString(), title, clean, author, anonymous,
-                topics, ForumThread.ModerationStatus.PENDING);
+                topics, ForumThread.ModerationStatus.APPROVED);
         return threads.save(t);
     }
 
@@ -240,7 +240,7 @@ public class ForumService {
     public ForumPost reply(String threadId, String content, String author, boolean anonymous) {
         String clean = PiiStripper.strip(content);
         ForumPost p = new ForumPost(UUID.randomUUID().toString(), threadId, clean, author, anonymous,
-                ForumPost.ModerationStatus.PENDING);
+                ForumPost.ModerationStatus.APPROVED);
         return posts.save(p);
     }
 
@@ -318,8 +318,10 @@ public class ForumService {
     // Bookmarks
     @Transactional
     public ForumBookmark bookmarkThread(String threadId, String username) {
-        if (username == null || username.isBlank()) throw new IllegalArgumentException("username required");
-        if (threadId == null || threadId.isBlank()) throw new IllegalArgumentException("threadId required");
+        if (username == null || username.isBlank())
+            throw new IllegalArgumentException("username required");
+        if (threadId == null || threadId.isBlank())
+            throw new IllegalArgumentException("threadId required");
         if (bookmarks.existsByUsernameAndThreadId(username, threadId)) {
             // idempotent
             return null;
@@ -330,13 +332,16 @@ public class ForumService {
 
     @Transactional
     public void unbookmarkThread(String threadId, String username) {
-        if (username == null || username.isBlank()) return;
-        if (threadId == null || threadId.isBlank()) return;
+        if (username == null || username.isBlank())
+            return;
+        if (threadId == null || threadId.isBlank())
+            return;
         bookmarks.deleteByUsernameAndThreadId(username, threadId);
     }
 
     public Page<ForumBookmark> listMyBookmarks(String username, Pageable pageable) {
-        if (username == null || username.isBlank()) return Page.empty(pageable);
+        if (username == null || username.isBlank())
+            return Page.empty(pageable);
         return bookmarks.findByUsernameOrderByCreatedAtDesc(username, pageable);
     }
 

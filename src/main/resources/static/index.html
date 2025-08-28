@@ -9,19 +9,6 @@
 <body>
   <header class="app-header">
     <h1>Find a Mental Health Clinician</h1>
-    <nav class="auth-nav">
-      <span id="authStatus" class="badge hidden"></span>
-  <a id="registerLink" href="/register.html">Register</a>
-    <a id="loginLink" href="/login.html">Login</a>
-  <a id="logoutLink" class="hidden" href="/logout">Logout</a>
-  <a id="accountLink" class="hidden" href="/account.html">Account</a>
-  <a id="casesLink" class="hidden" href="#cases">Cases</a>
-  <a id="myProfileLink" class="hidden" href="#myProfile">My Profile</a>
-  <a id="orgsLink" class="hidden" href="#orgs">Organizations</a>
-  <a id="navPublic" href="/navigator.html">Navigator</a>
-  <a id="navMine" class="hidden" href="/navigator-mine.html">My submissions</a>
-  <a id="navModeration" class="hidden" href="/navigator-moderation.html">Moderation</a>
-    </nav>
   </header>
 
   <section id="landing" class="card" style="max-width:48rem; margin:2rem auto; text-align:center;">
@@ -339,6 +326,7 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
   <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
   <script src="/js/app.js"></script>
   <script>
     // Initialize auth/session context and personalize UI

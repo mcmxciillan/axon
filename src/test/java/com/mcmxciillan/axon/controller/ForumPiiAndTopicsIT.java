@@ -53,11 +53,6 @@ class ForumPiiAndTopicsIT {
         assertThat(t.getContent()).contains("[redacted-phone]");
         assertThat(t.getContent()).contains("[redacted-url]");
 
-        var clinician = rest.withBasicAuth("clinician", "test-clin");
-        ResponseEntity<Void> ap = clinician.postForEntity(url("/forum/threads/" + t.getId() + "/approve"), null,
-                Void.class);
-        assertThat(ap.getStatusCode().is2xxSuccessful()).isTrue();
-
         String dto = rest.getForObject(url("/forum/threads/" + t.getId()), String.class);
         assertThat(dto).contains("topics")
                 .contains("burnout")

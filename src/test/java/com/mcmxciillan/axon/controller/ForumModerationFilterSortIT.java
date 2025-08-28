@@ -39,15 +39,15 @@ class ForumModerationFilterSortIT {
 
     @Test
     @SuppressWarnings("java:S2925") // allow small Thread.sleep for ordering in tests
-    void moderation_threads_support_author_filter_and_sort() throws Exception {
+    void moderation_threads_support_author_filter_and_sort_with_reported_items() throws Exception {
         var user = rest.withBasicAuth("user", "test-user");
         var clinician = rest.withBasicAuth("clinician", "test-clin");
 
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
-        // Create 3 pending threads, 1 by user and 2 by clinician, spaced to ensure
-        // ordering
+        // Create 3 threads (approved by default), 1 by user and 2 by clinician, spaced
+        // to ensure ordering
         var tReq1 = new ForumController.CreateThreadRequest("A1", "Body A1", true, "");
         var tReq2 = new ForumController.CreateThreadRequest("B2", "Body B2", true, "");
         var tReq3 = new ForumController.CreateThreadRequest("C3", "Body C3", true, "");
@@ -62,6 +62,11 @@ class ForumModerationFilterSortIT {
         assertThat(t1.getStatusCode().value()).isEqualTo(201);
         assertThat(t2.getStatusCode().value()).isEqualTo(201);
         assertThat(t3.getStatusCode().value()).isEqualTo(201);
+
+        // Report them into PENDING to appear in moderation queues
+        user.postForEntity(url("/forum/threads/" + t1.getBody().getId() + "/report"), null, Void.class);
+        clinician.postForEntity(url("/forum/threads/" + t2.getBody().getId() + "/report"), null, Void.class);
+        clinician.postForEntity(url("/forum/threads/" + t3.getBody().getId() + "/report"), null, Void.class);
 
         // Author filter (by username) should only return the user's thread
         ResponseEntity<Map<String, Object>> mtUser = clinician.exchange(
@@ -111,14 +116,14 @@ class ForumModerationFilterSortIT {
 
     @Test
     @SuppressWarnings("java:S2925") // allow small Thread.sleep for ordering in tests
-    void moderation_posts_support_author_filter_and_sort() throws Exception {
+    void moderation_posts_support_author_filter_and_sort_with_reported_items() throws Exception {
         var user = rest.withBasicAuth("user", "test-user");
         var clinician = rest.withBasicAuth("clinician", "test-clin");
 
         HttpHeaders json = new HttpHeaders();
         json.setContentType(MediaType.APPLICATION_JSON);
 
-        // Create two threads to place replies under
+        // Create two threads to place replies under (approved by default)
         var tReq1 = new ForumController.CreateThreadRequest("T-one", "Body 1", true, "");
         var tReq2 = new ForumController.CreateThreadRequest("T-two", "Body 2", true, "");
         ResponseEntity<ForumThread> t1 = user.postForEntity(url("/forum/threads"), new HttpEntity<>(tReq1, json),
@@ -148,6 +153,14 @@ class ForumModerationFilterSortIT {
         assertThat(p1.getStatusCode().value()).isEqualTo(201);
         assertThat(p2.getStatusCode().value()).isEqualTo(201);
         assertThat(p3.getStatusCode().value()).isEqualTo(201);
+
+        // Report all posts to move into moderation queue
+        String p1Id = (String) p1.getBody().get("id");
+        String p2Id = (String) p2.getBody().get("id");
+        String p3Id = (String) p3.getBody().get("id");
+        user.postForEntity(url("/forum/posts/" + p1Id + "/report"), null, Void.class);
+        clinician.postForEntity(url("/forum/posts/" + p2Id + "/report"), null, Void.class);
+        user.postForEntity(url("/forum/posts/" + p3Id + "/report"), null, Void.class);
 
         // Author filter (user)
         ResponseEntity<Map<String, Object>> mpUser = clinician.exchange(

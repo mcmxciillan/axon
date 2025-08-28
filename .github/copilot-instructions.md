@@ -168,6 +168,29 @@ Keep PRs aligned with this structure and reference these concrete classes/paths 
 - [x] Epic 6: Security Hardening
   - [x] Prod SecurityConfig; API 401 JSON; CORS via property
 
+- [x] Epic 7: Peer Support & Resilience Hub (approve-by-default + report flow)
+
+  - [x] Public GETs return approved content only; authenticated create
+  - [x] Report endpoints: POST /forum/threads/{id}/report, POST /forum/posts/{id}/report
+  - [x] UI: kebab menu “Report” action; removed public approve/reject controls
+  - [x] Security: allow report for any authenticated user; public static forum pages
+  - [x] Performance/UX: bookmarks pagination; “Most engaged” sort; accurate streaks; DB indexes
+  - [x] Tests updated for approve-by-default policy
+  - [ ] Moderator review queue UI + reports dashboard
+  - [ ] Expand PII stripping patterns + tests
+
+- [x] Epic 8: Clinician AI Assistant v1
+
+  - [x] Backend: /ai/sessions list/create/get/send
+  - [x] Error handling: 404 mapping for missing sessions
+  - [x] Session management: PUT rename, DELETE remove
+  - [x] Persistence: per-user JSON store with pinned summarization; summarize/trim after threshold
+  - [x] Security: /ai/** gated to CLINICIAN/MODERATOR
+  - [x] Frontend: clinician-assistant page; dashboard card; unified navbar link
+  - [x] Tests: AI disabled in tests via properties; suite green
+  - [ ] UI: expose rename/delete actions in assistant page
+  - [ ] Optional: streaming responses + AI audit trail
+
 Notes for ops
 
 - To enable Prometheus metrics in prod temporarily, set:
@@ -185,8 +208,9 @@ Guidance to pick “what’s next”
 Next epics (proposed)
 
 - Onboarding & JWT option (register/login, verification flag, profile basics)
-- Peer Support Forum (threads/posts, anonymous posts, moderation)
 - Insurance Navigator (submission + admin approval; filterable listing)
+- Forum moderator queue + reports dashboard; PII pattern expansion
+- AI assistant streaming + UI polish + audit of interactions
 
 ## Deployment plan (GCP quickstart)
 

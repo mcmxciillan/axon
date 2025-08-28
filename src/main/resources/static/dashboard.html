@@ -9,13 +9,6 @@
 <body>
   <header class="app-header">
     <h1>Dashboard</h1>
-    <nav class="auth-nav">
-      <a href="/">Home</a>
-      <a href="/account.html">Account</a>
-      <a href="/forum.html">Forum</a>
-      <a href="/navigator.html">Navigator</a>
-      <a id="logoutLink" href="/logout">Logout</a>
-    </nav>
   </header>
 
   <main>
@@ -27,6 +20,7 @@
         <a class="btn" href="/forum.html">Open Forum</a>
         <a class="btn" href="/navigator.html">Open Navigator</a>
         <a class="btn" href="/account.html">Edit Profile</a>
+  <a id="clinAssistantBtn" class="btn hidden" href="/clinician-assistant.html">Clinician Assistant</a>
       </div>
     </section>
 
@@ -67,6 +61,11 @@
       <div class="card">
         <div class="title">Clinician tools</div>
         <p id="clinInfo" class="muted">Verify your status to unlock moderation and Navigator submissions.</p>
+        <div id="clinSummary" class="hidden" style="margin:.5rem 0;">
+          <div><strong>Status:</strong> <span id="clinStatusText">Active</span></div>
+          <div><strong>State:</strong> <span id="clinStateText">—</span></div>
+          <div><strong>License:</strong> <span id="clinLicenseText">—</span></div>
+        </div>
         <form id="clinForm" class="inline-form">
           <label>State
             <input type="text" id="clinState" maxlength="2" placeholder="NC" />
@@ -85,6 +84,17 @@
           <a class="btn" href="/navigator.html">Public Navigator</a>
           <a id="navMineBtn" class="btn hidden" href="/navigator-mine.html">My Submissions</a>
           <a id="navModBtn" class="btn hidden" href="/navigator-moderation.html">Moderation</a>
+        </div>
+      </div>
+      <div class="card hidden" id="aiCard">
+        <div class="title">Clinician Assistant</div>
+        <p class="muted">Draft notes and analyze sessions with your private assistant.</p>
+        <div class="actions" style="gap:.5rem; flex-wrap:wrap;">
+          <a class="btn" href="/clinician-assistant.html">Open Assistant</a>
+        </div>
+        <div id="aiRecentWrap" style="margin-top:.75rem;">
+          <div class="muted">Recent sessions</div>
+          <ul id="aiRecent" style="list-style:none; padding-left:0; display:flex; flex-direction:column; gap:.5rem;"></ul>
         </div>
       </div>
       <div class="card">
@@ -135,6 +145,7 @@
   </main>
 
   <script src="/js/auth.js"></script>
+  <script src="/js/navbar.js"></script>
   <script>
     function escapeHtml(s){
       return String(s||'')
@@ -350,16 +361,31 @@
           } catch {}
         });
       } catch {}
-      // Clinician panel: if already a clinician, tweak text and disable form
+      // Clinician panel: if already a clinician, show info and disable form
       try {
         const isClin = Array.isArray(ctx.roles) && ctx.roles.some(r => String(r).includes('CLINICIAN'));
         const info = document.getElementById('clinInfo');
         const form = document.getElementById('clinForm');
         const btn = document.getElementById('clinApplyBtn');
+        const summary = document.getElementById('clinSummary');
+        const stText = document.getElementById('clinStateText');
+        const licText = document.getElementById('clinLicenseText');
+        const statusText = document.getElementById('clinStatusText');
         if (isClin){
           info.textContent = 'You have clinician access.';
           btn.disabled = true; btn.textContent = 'Clinician role active';
           Array.from(form.querySelectorAll('input')).forEach(i => i.disabled = true);
+          // Show summary with values from auth context
+          try {
+            const st = (window.axon?.ctx?.stateOfLicensure || '').toString().toUpperCase();
+            const lic = window.axon?.ctx?.licenseNumber || '';
+            stText.textContent = st || '—';
+            licText.textContent = lic || '—';
+            statusText.textContent = (window.axon?.ctx?.verified ? 'Verified' : 'Unverified');
+            summary.classList.remove('hidden');
+            // Hide the form entirely once active
+            form.style.display = 'none';
+          } catch {}
         }
         form.addEventListener('submit', async (e)=>{
           e.preventDefault();
@@ -373,13 +399,53 @@
             if (!r.ok) throw new Error('apply failed');
             info.textContent = 'Clinician role activated.';
             btn.textContent = 'Clinician role active';
+            // Update summary with submitted values
+            try {
+              stText.textContent = state.toUpperCase();
+              licText.textContent = lic;
+              statusText.textContent = 'Unverified';
+              summary.classList.remove('hidden');
+              form.style.display = 'none';
+              // Reveal clinician-only controls immediately
+              try {
+                document.getElementById('navMineBtn')?.classList.remove('hidden');
+                document.getElementById('navModBtn')?.classList.remove('hidden');
+                document.getElementById('clinAssistantBtn')?.classList.remove('hidden');
+                document.getElementById('aiCard')?.classList.remove('hidden');
+              } catch {}
+            } catch {}
           } catch { btn.disabled = false; btn.textContent = prev; alert('Unable to activate clinician role'); }
         });
       } catch {}
       // Navigator visibility by role
       try {
-        const isClin = Array.isArray(ctx.roles) && ctx.roles.some(r => String(r).includes('CLINICIAN'));
-        if (isClin){ document.getElementById('navMineBtn').classList.remove('hidden'); document.getElementById('navModBtn').classList.remove('hidden'); }
+  const rolesArr = Array.isArray(ctx.roles)?ctx.roles:[];
+  const isClin = rolesArr.some(r => String(r).includes('CLINICIAN'));
+  const isMod = rolesArr.some(r => String(r).includes('MODERATOR'));
+  if (isClin){ document.getElementById('navMineBtn').classList.remove('hidden'); document.getElementById('navModBtn').classList.remove('hidden'); }
+        if (isClin || isMod){
+          document.getElementById('clinAssistantBtn')?.classList.remove('hidden');
+          const aiCard = document.getElementById('aiCard');
+          aiCard?.classList.remove('hidden');
+          function renderAiRecent(list){
+            try {
+              const ul = document.getElementById('aiRecent');
+              ul.innerHTML = '';
+              const arr = Array.isArray(list)?list:[];
+              if (!arr.length){ const li=document.createElement('li'); li.className='muted'; li.textContent='No sessions yet.'; ul.appendChild(li); return; }
+              arr.slice(0,5).forEach(s => {
+                const li = document.createElement('li');
+                const href = '/clinician-assistant.html?sessionId=' + encodeURIComponent(s.id);
+                const when = new Date(s.updatedAt).toLocaleString();
+                li.innerHTML = '<a href="'+href+'"><strong>'+escapeHtml(s.clientName||'Client')+'</strong></a> <span class="muted">• '+when+' • '+(s.messageCount||0)+' msgs</span>';
+                ul.appendChild(li);
+              });
+            } catch {}
+          }
+          (async function(){
+            try { const r = await fetch('/ai/sessions', { credentials:'include' }); if (r.ok){ renderAiRecent(await r.json()); } } catch {}
+          })();
+        }
       } catch {}
       // Topic suggestions for new thread
       try {

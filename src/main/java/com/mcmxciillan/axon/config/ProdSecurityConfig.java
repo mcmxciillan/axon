@@ -48,7 +48,8 @@ public class ProdSecurityConfig {
                         .requestMatchers("/dashboard.html").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/forum.html", "/forum-thread.html", "/forum-moderation.html",
-                                "/navigator.html", "/navigator-moderation.html", "/navigator-mine.html")
+                                "/navigator.html", "/navigator-moderation.html", "/navigator-mine.html",
+                                "/clinician-assistant.html")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/providers/**").permitAll() // read-only public
                         .requestMatchers(HttpMethod.GET, "/profiles/**").permitAll()
@@ -56,11 +57,12 @@ public class ProdSecurityConfig {
                                 FORUM_THREADS_WILDCARD,
                                 "/forum/topics/suggest")
                         .permitAll()
-            .requestMatchers(HttpMethod.GET, "/forum/threads/mine", "/forum/posts/mine", "/forum/me/stats",
-                "/forum/threads/mine/pending", "/forum/posts/mine/pending")
+                        .requestMatchers(HttpMethod.GET, "/forum/threads/mine", "/forum/posts/mine", "/forum/me/stats",
+                                "/forum/threads/mine/pending", "/forum/posts/mine/pending")
                         .authenticated()
                         .requestMatchers(HttpMethod.GET, "/navigator", "/navigator/page").permitAll()
                         .requestMatchers(HttpMethod.POST, "/forum/threads", "/forum/threads/*/posts").authenticated()
+                        .requestMatchers("/ai/**").hasAnyRole("CLINICIAN", "MODERATOR")
                         .requestMatchers(HttpMethod.POST, "/forum/threads/*/bookmark").authenticated()
                         .requestMatchers(HttpMethod.DELETE, "/forum/threads/*/bookmark").authenticated()
                         .requestMatchers(HttpMethod.GET, "/forum/bookmarks").authenticated()

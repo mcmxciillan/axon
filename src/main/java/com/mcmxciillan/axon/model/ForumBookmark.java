@@ -25,7 +25,8 @@ public class ForumBookmark {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
-    public ForumBookmark() {}
+    public ForumBookmark() {
+    }
 
     public ForumBookmark(String id, String username, String threadId) {
         this.id = id;
@@ -34,12 +35,35 @@ public class ForumBookmark {
         this.createdAt = Instant.now();
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-    public String getUsername() { return username; }
-    public void setUsername(String username) { this.username = username; }
-    public String getThreadId() { return threadId; }
-    public void setThreadId(String threadId) { this.threadId = threadId; }
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getUsername() {
+        return username;
+    }
+
+    public void setUsername(String username) {
+        this.username = username;
+    }
+
+    public String getThreadId() {
+        return threadId;
+    }
+
+    public void setThreadId(String threadId) {
+        this.threadId = threadId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
+    }
 }

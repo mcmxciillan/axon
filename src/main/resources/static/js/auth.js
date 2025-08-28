@@ -29,7 +29,11 @@
         authenticated: !!j.authenticated,
         roles: Array.isArray(j.roles) ? j.roles : [],
         username: j.username || null,
-        displayName: j.displayName || null
+  displayName: j.displayName || null,
+  email: j.email || null,
+  verified: !!j.verified,
+  stateOfLicensure: j.stateOfLicensure || null,
+  licenseNumber: j.licenseNumber || null
       };
     } catch {
       return { authenticated:false, roles:[], username:null, displayName:null };

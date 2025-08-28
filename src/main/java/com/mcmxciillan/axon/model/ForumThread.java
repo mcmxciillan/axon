@@ -11,9 +11,9 @@ import jakarta.persistence.Index;
 
 @Entity
 @Table(name = "forum_threads", indexes = {
-    @Index(name = "idx_thread_status_created", columnList = "status,createdAt"),
-    @Index(name = "idx_thread_author_status_created", columnList = "authorUsername,status,createdAt"),
-    @Index(name = "idx_thread_topics", columnList = "topicsCsv")
+        @Index(name = "idx_thread_status_created", columnList = "status,createdAt"),
+        @Index(name = "idx_thread_author_status_created", columnList = "authorUsername,status,createdAt"),
+        @Index(name = "idx_thread_topics", columnList = "topicsCsv")
 })
 public class ForumThread {
 
