@@ -1,0 +1,19 @@
+import { defineConfig } from "drizzle-kit";
+
+if (!process.env.DATABASE_URL) {
+  throw new Error("DATABASE_URL environment variable is required");
+}
+
+export default defineConfig({
+  schema: "./lib/db/schema.ts",
+  out: "./lib/db/migrations",
+  dialect: "postgresql",
+  tablesFilter: ["axon_*"],
+  migrations: {
+    table: "axon_migrations",
+    schema: "public",
+  },
+  dbCredentials: {
+    url: process.env.DATABASE_URL,
+  },
+});
