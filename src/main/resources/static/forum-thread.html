@@ -194,7 +194,7 @@
       await loadThread();
       // restore saved paging per thread
       const id = getParam('id') || '';
-      let wantNewest = (window.location.hash === '#newest');
+      const wantNewest = (window.location.hash === '#newest');
       try {
         const savedS = window.axon?.get?.('forum_thread_s_'+id); if(savedS){ size = parseInt(savedS,10)||size; }
         const sel = document.getElementById('pageSize'); if(sel) sel.value = String(size);

@@ -95,11 +95,11 @@
       const parts = [];
       if (ctx.generalSummary) parts.push(`<div><strong>General Summary</strong><br>${escapeHtml(ctx.generalSummary)}</div>`);
       if (Array.isArray(ctx.potentialSymptoms) && ctx.potentialSymptoms.length) {
-        const items = ctx.potentialSymptoms.map(function(s){ return '<li>'+escapeHtml(s)+'</li>'; }).join('');
+        const items = ctx.potentialSymptoms.map((s)=> '<li>'+escapeHtml(s)+'</li>').join('');
         parts.push('<div><strong>Potential Symptoms</strong><br><ul>'+items+'</ul></div>');
       }
       if (Array.isArray(ctx.potentialNextSteps) && ctx.potentialNextSteps.length) {
-        const items2 = ctx.potentialNextSteps.map(function(s){ return '<li>'+escapeHtml(s)+'</li>'; }).join('');
+        const items2 = ctx.potentialNextSteps.map((s)=> '<li>'+escapeHtml(s)+'</li>').join('');
         parts.push('<div><strong>Next Steps</strong><br><ul>'+items2+'</ul></div>');
       }
       if (!parts.length) { wrap.classList.add('hidden'); wrap.innerHTML=''; return; }
@@ -166,7 +166,7 @@
       } catch { placeholder.textContent = 'Network error'; }
     }
 
-    (async function(){
+    (async ()=> {
       const ctx = await (window.axon?.init?.() || { authenticated:false, roles:[] });
       if (!ctx.authenticated){ window.location.replace('/login.html'); return; }
       try { document.getElementById('logoutLink').addEventListener('click', (e)=>{ e.preventDefault(); window.axon?.logout?.(); }); } catch {}
